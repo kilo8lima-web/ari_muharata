@@ -42,10 +42,19 @@ jobs:
       - name: Install Swiss Ephemeris
         run: pip install pyswisseph
 
+      - name: Download Swiss Ephemeris Data Files (JPL DE431 + Pushya Fixed Stars)
+        run: |
+          mkdir -p ephe
+          curl -fsSL -o ephe/sepl_18.se1 https://raw.githubusercontent.com/aloistr/swisseph/master/ephe/sepl_18.se1
+          curl -fsSL -o ephe/semo_18.se1 https://raw.githubusercontent.com/aloistr/swisseph/master/ephe/semo_18.se1
+          curl -fsSL -o ephe/sefstars.txt https://raw.githubusercontent.com/aloistr/swisseph/master/ephe/sefstars.txt
+
       - name: Verify V5 Divisional Chart Math
         run: python panchanga_engine_v5.py --self-test
 
       - name: Generate Live Today Dashboard, Subscribable .ics & JSON Feed
+        env:
+          SE_EPHE_PATH: ${{ github.workspace }}/ephe
         run: |
           mkdir -p dist
           python build_dashboard.py \
