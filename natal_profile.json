@@ -1,0 +1,2615 @@
+{
+  "meta": {
+    "name": "Personal Natal Profile (Oct 4, 1983)",
+    "birth_date": "1983-10-04",
+    "birth_time": "06:16:45",
+    "birth_tz_offset_hours": 5.5,
+    "birth_place": "Balaghat, India",
+    "birth_lat": 21.8,
+    "birth_lon": 80.1833,
+    "ayanamsa": "TRUE_PUSHYA",
+    "ayanamsa_note": "Pushya Paksha (Delta Cancri = 106 deg 00m 00s; swe.SIDM_TRUE_PUSHYA = 29)",
+    "natal_ayanamsa_deg": "22-29-41.59"
+  },
+  "default_location": {
+    "city": "Kolkata, India",
+    "lat": 22.5726,
+    "lon": 88.3639,
+    "tz_offset_hours": 5.5,
+    "tz_name": "Asia/Kolkata"
+  },
+  "anchors": {
+    "lagna_sign": "Vi",
+    "lagna_rashi_num": 6,
+    "lagna_nakshatra": "Hast",
+    "lagna_pada": 4,
+    "moon_sign": "Le",
+    "moon_rashi_num": 5,
+    "moon_nakshatra": "PPha",
+    "moon_nakshatra_num": 11,
+    "moon_pada": 1,
+    "yogi": "Sun",
+    "sahayogi": "Venus",
+    "avayogi": "Saturn",
+    "atmakaraka": "Sun",
+    "amatyakaraka": "Mercury"
+  },
+  "power_planets": {
+    "strong_hora_lords": [
+      "Mars",
+      "Saturn",
+      "Mercury",
+      "Venus",
+      "Sun"
+    ],
+    "yogakarakas": [
+      "Mars",
+      "Venus"
+    ],
+    "d60_caution": [
+      "Jupiter"
+    ],
+    "hora_notes": {
+      "Mars": "149%\u00b7D10/D3/D9 YK",
+      "Saturn": "125%\u00b7Sasa\u00d73\u00b76-Kerala",
+      "Mercury": "137%\u00b7Exalt\u00d74\u00b7AmK",
+      "Venus": "117%\u00b7D2/D10/D30 YK",
+      "Sun": "138%\u00b7Yogi\u00b7D60 Deva\u00b7AK",
+      "Moon": "103%\u00b7D3/D24 Strong",
+      "Jupiter": "95%\u00b7D2 Exalt (D60 Mrityu)"
+    }
+  },
+  "sensitive_points": {
+    "Lagna": {
+      "lon": 170.5067,
+      "sign": "Vi",
+      "nakshatra": "Hast",
+      "pada": 4,
+      "rashi": "Vi",
+      "navamsa": "Cn"
+    },
+    "Sun - AK": {
+      "lon": 167.7451,
+      "sign": "Vi",
+      "nakshatra": "Hast",
+      "pada": 3,
+      "rashi": "Vi",
+      "navamsa": "Ge"
+    },
+    "Moon": {
+      "lon": 134.0183,
+      "sign": "Le",
+      "nakshatra": "PPha",
+      "pada": 1,
+      "rashi": "Le",
+      "navamsa": "Le"
+    },
+    "Mars - PiK": {
+      "lon": 130.0169,
+      "sign": "Le",
+      "nakshatra": "Magh",
+      "pada": 4,
+      "rashi": "Le",
+      "navamsa": "Cn"
+    },
+    "Mercury - AmK/DK": {
+      "lon": 150.3069,
+      "sign": "Vi",
+      "nakshatra": "UPha",
+      "pada": 2,
+      "rashi": "Vi",
+      "navamsa": "Cp"
+    },
+    "Jupiter - BK": {
+      "lon": 224.6851,
+      "sign": "Sc",
+      "nakshatra": "Anu",
+      "pada": 4,
+      "rashi": "Sc",
+      "navamsa": "Sc"
+    },
+    "Venus - PK": {
+      "lon": 126.4505,
+      "sign": "Le",
+      "nakshatra": "Magh",
+      "pada": 2,
+      "rashi": "Le",
+      "navamsa": "Ta"
+    },
+    "Saturn - MK": {
+      "lon": 191.532,
+      "sign": "Li",
+      "nakshatra": "Swat",
+      "pada": 2,
+      "rashi": "Li",
+      "navamsa": "Cp"
+    },
+    "Rahu - GK": {
+      "lon": 56.0612,
+      "sign": "Ta",
+      "nakshatra": "Mrig",
+      "pada": 1,
+      "rashi": "Ta",
+      "navamsa": "Le"
+    },
+    "Ketu": {
+      "lon": 236.0612,
+      "sign": "Sc",
+      "nakshatra": "Jye",
+      "pada": 3,
+      "rashi": "Sc",
+      "navamsa": "Aq"
+    },
+    "Bhrigu Bindu": {
+      "lon": 95.0398,
+      "sign": "Cn",
+      "nakshatra": "Push",
+      "pada": 1,
+      "rashi": "Cn",
+      "navamsa": "Le"
+    },
+    "Sree Lagna": {
+      "lon": 189.0016,
+      "sign": "Li",
+      "nakshatra": "Swat",
+      "pada": 1,
+      "rashi": "Li",
+      "navamsa": "Sg"
+    },
+    "Varnada Lagna": {
+      "lon": 320.5067,
+      "sign": "Aq",
+      "nakshatra": "PBha",
+      "pada": 1,
+      "rashi": "Aq",
+      "navamsa": "Ar"
+    },
+    "Indu Lagna": {
+      "lon": 284.0183,
+      "sign": "Cp",
+      "nakshatra": "Srav",
+      "pada": 2,
+      "rashi": "Cp",
+      "navamsa": "Ta"
+    }
+  },
+  "ashtakavarga": {
+    "sav": {
+      "Ar": 26,
+      "Ta": 28,
+      "Ge": 44,
+      "Cn": 33,
+      "Le": 24,
+      "Vi": 30,
+      "Li": 24,
+      "Sc": 27,
+      "Sg": 24,
+      "Cp": 27,
+      "Aq": 29,
+      "Pi": 21
+    },
+    "bav": {
+      "Lagna": {
+        "Ar": 3,
+        "Ta": 3,
+        "Ge": 5,
+        "Cn": 6,
+        "Le": 5,
+        "Vi": 3,
+        "Li": 5,
+        "Sc": 4,
+        "Sg": 5,
+        "Cp": 3,
+        "Aq": 4,
+        "Pi": 3
+      },
+      "Sun": {
+        "Ar": 4,
+        "Ta": 5,
+        "Ge": 6,
+        "Cn": 6,
+        "Le": 4,
+        "Vi": 3,
+        "Li": 3,
+        "Sc": 4,
+        "Sg": 2,
+        "Cp": 4,
+        "Aq": 4,
+        "Pi": 3
+      },
+      "Moon": {
+        "Ar": 4,
+        "Ta": 4,
+        "Ge": 7,
+        "Cn": 3,
+        "Le": 3,
+        "Vi": 3,
+        "Li": 3,
+        "Sc": 5,
+        "Sg": 5,
+        "Cp": 3,
+        "Aq": 6,
+        "Pi": 3
+      },
+      "Mars": {
+        "Ar": 2,
+        "Ta": 2,
+        "Ge": 6,
+        "Cn": 5,
+        "Le": 3,
+        "Vi": 3,
+        "Li": 3,
+        "Sc": 4,
+        "Sg": 0,
+        "Cp": 5,
+        "Aq": 4,
+        "Pi": 2
+      },
+      "Mercury": {
+        "Ar": 5,
+        "Ta": 5,
+        "Ge": 7,
+        "Cn": 4,
+        "Le": 5,
+        "Vi": 6,
+        "Li": 4,
+        "Sc": 5,
+        "Sg": 2,
+        "Cp": 4,
+        "Aq": 4,
+        "Pi": 3
+      },
+      "Jupiter": {
+        "Ar": 3,
+        "Ta": 6,
+        "Ge": 7,
+        "Cn": 3,
+        "Le": 2,
+        "Vi": 8,
+        "Li": 3,
+        "Sc": 3,
+        "Sg": 7,
+        "Cp": 4,
+        "Aq": 6,
+        "Pi": 4
+      },
+      "Venus": {
+        "Ar": 5,
+        "Ta": 4,
+        "Ge": 5,
+        "Cn": 7,
+        "Le": 5,
+        "Vi": 4,
+        "Li": 4,
+        "Sc": 5,
+        "Sg": 4,
+        "Cp": 4,
+        "Aq": 2,
+        "Pi": 3
+      },
+      "Saturn": {
+        "Ar": 3,
+        "Ta": 2,
+        "Ge": 6,
+        "Cn": 5,
+        "Le": 2,
+        "Vi": 3,
+        "Li": 4,
+        "Sc": 1,
+        "Sg": 4,
+        "Cp": 3,
+        "Aq": 3,
+        "Pi": 3
+      }
+    }
+  },
+  "shadbala": {
+    "Sun": {
+      "virupas": 414.69,
+      "rupas": 6.91,
+      "pct_strength": 138.23,
+      "ishta_phala": 14.0,
+      "kashta_phala": 42.02
+    },
+    "Moon": {
+      "virupas": 372.37,
+      "rupas": 6.21,
+      "pct_strength": 103.44,
+      "ishta_phala": 17.2,
+      "kashta_phala": 40.52
+    },
+    "Mars": {
+      "virupas": 448.09,
+      "rupas": 7.47,
+      "pct_strength": 149.36,
+      "ishta_phala": 8.41,
+      "kashta_phala": 48.7
+    },
+    "Mercury": {
+      "virupas": 574.51,
+      "rupas": 9.58,
+      "pct_strength": 136.79,
+      "ishta_phala": 38.24,
+      "kashta_phala": 12.8
+    },
+    "Jupiter": {
+      "virupas": 371.44,
+      "rupas": 6.19,
+      "pct_strength": 95.24,
+      "ishta_phala": 18.79,
+      "kashta_phala": 41.03
+    },
+    "Venus": {
+      "virupas": 386.7,
+      "rupas": 6.44,
+      "pct_strength": 117.18,
+      "ishta_phala": 27.26,
+      "kashta_phala": 26.2
+    },
+    "Saturn": {
+      "virupas": 374.91,
+      "rupas": 6.25,
+      "pct_strength": 124.97,
+      "ishta_phala": 19.46,
+      "kashta_phala": 12.27
+    }
+  },
+  "vaiseshikamsas": {
+    "Sun": {
+      "d10_varga": "4-Gopura",
+      "d16_varga": "4-Nagapurusha"
+    },
+    "Moon": {
+      "d10_varga": null,
+      "d16_varga": "3-Kusuma"
+    },
+    "Mars": {
+      "d10_varga": "2-Paarijaata",
+      "d16_varga": "6-Kerala"
+    },
+    "Mercury": {
+      "d10_varga": "3-Uttama",
+      "d16_varga": "4-Nagapurusha"
+    },
+    "Jupiter": {
+      "d10_varga": "2-Paarijaata",
+      "d16_varga": "2-Bhedaka"
+    },
+    "Venus": {
+      "d10_varga": "3-Uttama",
+      "d16_varga": "4-Nagapurusha"
+    },
+    "Saturn": {
+      "d10_varga": "5-Simhasana",
+      "d16_varga": "6-Kerala"
+    },
+    "Rahu": {
+      "d10_varga": "2-Paarijaata",
+      "d16_varga": "4-Nagapurusha"
+    },
+    "Ketu": {
+      "d10_varga": "4-Gopura",
+      "d16_varga": "6-Kerala"
+    }
+  },
+  "vargas_16": {
+    "D1": {
+      "Lagna": "Vi",
+      "Sun": "Vi",
+      "Moon": "Le",
+      "Mars": "Le",
+      "Mercury": "Vi",
+      "Jupiter": "Sc",
+      "Venus": "Le",
+      "Saturn": "Li",
+      "Rahu": "Ta",
+      "Ketu": "Sc"
+    },
+    "D2": {
+      "Lagna": "Aq",
+      "Sun": "Aq",
+      "Moon": "Sg",
+      "Mars": "Sg",
+      "Mercury": "Pi",
+      "Jupiter": "Cn",
+      "Venus": "Sg",
+      "Saturn": "Ar",
+      "Rahu": "Ge",
+      "Ketu": "Ge"
+    },
+    "D3": {
+      "Lagna": "Cn",
+      "Sun": "Le",
+      "Moon": "Ta",
+      "Mars": "Ta",
+      "Mercury": "Vi",
+      "Jupiter": "Aq",
+      "Venus": "Ar",
+      "Saturn": "Sc",
+      "Rahu": "Cn",
+      "Ketu": "Cp"
+    },
+    "D4": {
+      "Lagna": "Pi",
+      "Sun": "Pi",
+      "Moon": "Sc",
+      "Mars": "Sc",
+      "Mercury": "Vi",
+      "Jupiter": "Aq",
+      "Venus": "Le",
+      "Saturn": "Cp",
+      "Rahu": "Aq",
+      "Ketu": "Le"
+    },
+    "D7": {
+      "Lagna": "Sc",
+      "Sun": "Sc",
+      "Moon": "Sc",
+      "Mars": "Li",
+      "Mercury": "Pi",
+      "Jupiter": "Aq",
+      "Venus": "Vi",
+      "Saturn": "Sg",
+      "Rahu": "Ta",
+      "Ketu": "Sc"
+    },
+    "D9": {
+      "Lagna": "Cn",
+      "Sun": "Ge",
+      "Moon": "Le",
+      "Mars": "Cn",
+      "Mercury": "Cp",
+      "Jupiter": "Sc",
+      "Venus": "Ta",
+      "Saturn": "Cp",
+      "Rahu": "Le",
+      "Ketu": "Aq"
+    },
+    "D10": {
+      "Lagna": "Cn",
+      "Sun": "Le",
+      "Moon": "Sg",
+      "Mars": "Sc",
+      "Mercury": "Cp",
+      "Jupiter": "Sc",
+      "Venus": "Li",
+      "Saturn": "Cp",
+      "Rahu": "Cp",
+      "Ketu": "Cn"
+    },
+    "D12": {
+      "Lagna": "Ta",
+      "Sun": "Ar",
+      "Moon": "Cp",
+      "Mars": "Sg",
+      "Mercury": "Vi",
+      "Jupiter": "Ar",
+      "Venus": "Li",
+      "Saturn": "Aq",
+      "Rahu": "Pi",
+      "Ketu": "Vi"
+    },
+    "D16": {
+      "Lagna": "Ta",
+      "Sun": "Ge",
+      "Moon": "Pi",
+      "Mars": "Cp",
+      "Mercury": "Pi",
+      "Jupiter": "Ar",
+      "Venus": "Sc",
+      "Saturn": "Li",
+      "Rahu": "Li",
+      "Ketu": "Li"
+    },
+    "D20": {
+      "Lagna": "Vi",
+      "Sun": "Cn",
+      "Moon": "Vi",
+      "Mars": "Ge",
+      "Mercury": "Le",
+      "Jupiter": "Vi",
+      "Venus": "Ar",
+      "Saturn": "Sc",
+      "Rahu": "Ta",
+      "Ketu": "Ta"
+    },
+    "D24": {
+      "Lagna": "Pi",
+      "Sun": "Ta",
+      "Moon": "Cn",
+      "Mars": "Ar",
+      "Mercury": "Cn",
+      "Jupiter": "Le",
+      "Venus": "Cp",
+      "Saturn": "Ta",
+      "Rahu": "Sc",
+      "Ketu": "Sc"
+    },
+    "D27": {
+      "Lagna": "Cp",
+      "Sun": "Li",
+      "Moon": "Ar",
+      "Mars": "Cp",
+      "Mercury": "Cn",
+      "Jupiter": "Aq",
+      "Venus": "Vi",
+      "Saturn": "Le",
+      "Rahu": "Ge",
+      "Ketu": "Sg"
+    },
+    "D30": {
+      "Lagna": "Cp",
+      "Sun": "Pi",
+      "Moon": "Sg",
+      "Mars": "Sg",
+      "Mercury": "Ta",
+      "Jupiter": "Pi",
+      "Venus": "Aq",
+      "Saturn": "Sg",
+      "Rahu": "Sc",
+      "Ketu": "Sc"
+    },
+    "D40": {
+      "Lagna": "Cp",
+      "Sun": "Vi",
+      "Moon": "Li",
+      "Mars": "Ta",
+      "Mercury": "Li",
+      "Jupiter": "Ta",
+      "Venus": "Sg",
+      "Saturn": "Cn",
+      "Rahu": "Le",
+      "Ketu": "Le"
+    },
+    "D45": {
+      "Lagna": "Ge",
+      "Sun": "Aq",
+      "Moon": "Ta",
+      "Mars": "Sc",
+      "Mercury": "Sg",
+      "Jupiter": "Ge",
+      "Venus": "Ta",
+      "Saturn": "Vi",
+      "Rahu": "Sc",
+      "Ketu": "Sc"
+    },
+    "D60": {
+      "Lagna": "Li",
+      "Sun": "Ar",
+      "Moon": "Le",
+      "Mars": "Sg",
+      "Mercury": "Pi",
+      "Jupiter": "Li",
+      "Venus": "Ar",
+      "Saturn": "Pi",
+      "Rahu": "Sc",
+      "Ketu": "Sc"
+    }
+  },
+  "special_tithi_points": {
+    "1": 1,
+    "2": 2,
+    "3": 2,
+    "4": 0,
+    "5": 2,
+    "6": 0,
+    "7": 2,
+    "8": 0,
+    "9": 2,
+    "10": 0,
+    "11": 2,
+    "12": 2,
+    "13": 2,
+    "14": 0,
+    "15": 2,
+    "16": 2,
+    "17": 2,
+    "18": 2,
+    "19": 1,
+    "20": 2,
+    "21": 2,
+    "22": 2,
+    "23": 0,
+    "24": 2,
+    "25": 2,
+    "26": 2,
+    "27": 0,
+    "28": 2,
+    "29": 2,
+    "30": 2
+  },
+  "special_tithi_vetoes": {
+    "8": "C1 Mrityu",
+    "14": "C1 Satru",
+    "27": "C1 Vyaya"
+  },
+  "special_tithi_roles": {
+    "1": [
+      "Neutral",
+      "Standard"
+    ],
+    "2": [
+      "C1 Dhana",
+      "Wealth & Resources"
+    ],
+    "3": [
+      "C1 Bhratri",
+      "Initiative & Outreach"
+    ],
+    "4": [
+      "C2 Mrityu",
+      "Avoid Risk / Caution"
+    ],
+    "5": [
+      "C1 Putra",
+      "Creativity & Learning"
+    ],
+    "6": [
+      "C2 Satru",
+      "Obstacles / Caution"
+    ],
+    "7": [
+      "C1 Kalatra",
+      "Partnerships & Deals"
+    ],
+    "8": [
+      "C1 Mrityu",
+      "Dusthana Veto"
+    ],
+    "9": [
+      "C1 Bhagya",
+      "Dharma & Fortune"
+    ],
+    "10": [
+      "C2 Vyaya",
+      "Expenses / Caution"
+    ],
+    "11": [
+      "C1 Laabha",
+      "Gains & Fulfillment"
+    ],
+    "12": [
+      "C1 Dhana",
+      "Wealth & Resources"
+    ],
+    "13": [
+      "C1 Karma",
+      "Career & Work"
+    ],
+    "14": [
+      "C1 Satru",
+      "Dusthana Veto"
+    ],
+    "15": [
+      "C1/C2 Purnima",
+      "Peak Completion"
+    ],
+    "16": [
+      "C1 Janma",
+      "Self & Visibility"
+    ],
+    "17": [
+      "C1 Dhana",
+      "Wealth & Resources"
+    ],
+    "18": [
+      "C1 Bhratri",
+      "Initiative & Outreach"
+    ],
+    "19": [
+      "Neutral",
+      "Standard"
+    ],
+    "20": [
+      "C1 Matri",
+      "Home & Property"
+    ],
+    "21": [
+      "C1 Putra",
+      "Creativity & Learning"
+    ],
+    "22": [
+      "C1 Kalatra",
+      "Partnerships & Deals"
+    ],
+    "23": [
+      "C2 Mrityu",
+      "Avoid Risk / Caution"
+    ],
+    "24": [
+      "C1 Bhagya",
+      "Dharma & Fortune"
+    ],
+    "25": [
+      "C1 Karma",
+      "Career & Work"
+    ],
+    "26": [
+      "C1 Laabha",
+      "Gains & Fulfillment"
+    ],
+    "27": [
+      "C1 Vyaya",
+      "Dusthana Veto"
+    ],
+    "28": [
+      "C1 Janma",
+      "Self & Visibility"
+    ],
+    "29": [
+      "C1 Dhana",
+      "Wealth & Resources"
+    ],
+    "30": [
+      "C1/C2 Amavasya",
+      "Inner Work & Renewal"
+    ]
+  },
+  "dasas": {
+    "vimsottari": [
+      {
+        "md": "Venus",
+        "ad": "Venus",
+        "start": "1982-09-23"
+      },
+      {
+        "md": "Venus",
+        "ad": "Sun",
+        "start": "1986-01-20"
+      },
+      {
+        "md": "Venus",
+        "ad": "Moon",
+        "start": "1987-01-21"
+      },
+      {
+        "md": "Venus",
+        "ad": "Mars",
+        "start": "1988-09-23"
+      },
+      {
+        "md": "Venus",
+        "ad": "Rahu",
+        "start": "1989-11-22"
+      },
+      {
+        "md": "Venus",
+        "ad": "Jupiter",
+        "start": "1992-11-22"
+      },
+      {
+        "md": "Venus",
+        "ad": "Saturn",
+        "start": "1995-07-23"
+      },
+      {
+        "md": "Venus",
+        "ad": "Mercury",
+        "start": "1998-09-23"
+      },
+      {
+        "md": "Venus",
+        "ad": "Ketu",
+        "start": "2001-07-23"
+      },
+      {
+        "md": "Sun",
+        "ad": "Sun",
+        "start": "2002-09-23"
+      },
+      {
+        "md": "Sun",
+        "ad": "Moon",
+        "start": "2003-01-09"
+      },
+      {
+        "md": "Sun",
+        "ad": "Mars",
+        "start": "2003-07-11"
+      },
+      {
+        "md": "Sun",
+        "ad": "Rahu",
+        "start": "2003-11-17"
+      },
+      {
+        "md": "Sun",
+        "ad": "Jupiter",
+        "start": "2004-10-11"
+      },
+      {
+        "md": "Sun",
+        "ad": "Saturn",
+        "start": "2005-07-29"
+      },
+      {
+        "md": "Sun",
+        "ad": "Mercury",
+        "start": "2006-07-10"
+      },
+      {
+        "md": "Sun",
+        "ad": "Ketu",
+        "start": "2007-05-15"
+      },
+      {
+        "md": "Sun",
+        "ad": "Venus",
+        "start": "2007-09-23"
+      },
+      {
+        "md": "Moon",
+        "ad": "Moon",
+        "start": "2008-09-23"
+      },
+      {
+        "md": "Moon",
+        "ad": "Mars",
+        "start": "2009-07-23"
+      },
+      {
+        "md": "Moon",
+        "ad": "Rahu",
+        "start": "2010-02-19"
+      },
+      {
+        "md": "Moon",
+        "ad": "Jupiter",
+        "start": "2011-08-24"
+      },
+      {
+        "md": "Moon",
+        "ad": "Saturn",
+        "start": "2012-12-22"
+      },
+      {
+        "md": "Moon",
+        "ad": "Mercury",
+        "start": "2014-07-23"
+      },
+      {
+        "md": "Moon",
+        "ad": "Ketu",
+        "start": "2015-12-22"
+      },
+      {
+        "md": "Moon",
+        "ad": "Venus",
+        "start": "2016-07-22"
+      },
+      {
+        "md": "Moon",
+        "ad": "Sun",
+        "start": "2018-03-21"
+      },
+      {
+        "md": "Mars",
+        "ad": "Mars",
+        "start": "2018-09-23"
+      },
+      {
+        "md": "Mars",
+        "ad": "Rahu",
+        "start": "2019-02-16"
+      },
+      {
+        "md": "Mars",
+        "ad": "Jupiter",
+        "start": "2020-03-05"
+      },
+      {
+        "md": "Mars",
+        "ad": "Saturn",
+        "start": "2021-02-10"
+      },
+      {
+        "md": "Mars",
+        "ad": "Mercury",
+        "start": "2022-03-21"
+      },
+      {
+        "md": "Mars",
+        "ad": "Ketu",
+        "start": "2023-03-18"
+      },
+      {
+        "md": "Mars",
+        "ad": "Venus",
+        "start": "2023-08-17"
+      },
+      {
+        "md": "Mars",
+        "ad": "Sun",
+        "start": "2024-10-17"
+      },
+      {
+        "md": "Mars",
+        "ad": "Moon",
+        "start": "2025-02-18"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Rahu",
+        "start": "2025-09-23"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Jupiter",
+        "start": "2028-06-02"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Saturn",
+        "start": "2030-10-29"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Mercury",
+        "start": "2033-09-04"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Ketu",
+        "start": "2036-03-20"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Venus",
+        "start": "2037-04-08"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Sun",
+        "start": "2040-04-07"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Moon",
+        "start": "2041-03-02"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Mars",
+        "start": "2042-09-04"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Jupiter",
+        "start": "2043-09-23"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Saturn",
+        "start": "2045-11-10"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Mercury",
+        "start": "2048-05-20"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Ketu",
+        "start": "2050-08-29"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Venus",
+        "start": "2051-08-04"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Sun",
+        "start": "2054-04-02"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Moon",
+        "start": "2055-01-20"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Mars",
+        "start": "2056-05-20"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Rahu",
+        "start": "2057-04-26"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Saturn",
+        "start": "2059-09-23"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Mercury",
+        "start": "2062-09-26"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Ketu",
+        "start": "2065-06-02"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Venus",
+        "start": "2066-07-13"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Sun",
+        "start": "2069-09-13"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Moon",
+        "start": "2070-08-26"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Mars",
+        "start": "2072-03-23"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Rahu",
+        "start": "2073-05-02"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Jupiter",
+        "start": "2076-03-08"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Mercury",
+        "start": "2078-09-23"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Ketu",
+        "start": "2081-02-15"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Venus",
+        "start": "2082-02-12"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Sun",
+        "start": "2084-12-15"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Moon",
+        "start": "2085-10-23"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Mars",
+        "start": "2087-03-20"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Rahu",
+        "start": "2088-03-17"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Jupiter",
+        "start": "2090-10-08"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Saturn",
+        "start": "2093-01-11"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Ketu",
+        "start": "2095-09-23"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Venus",
+        "start": "2096-02-16"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Sun",
+        "start": "2097-04-16"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Moon",
+        "start": "2097-08-25"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Mars",
+        "start": "2098-03-23"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Rahu",
+        "start": "2098-08-23"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Jupiter",
+        "start": "2099-09-10"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Saturn",
+        "start": "2100-08-17"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Mercury",
+        "start": "2101-09-26"
+      }
+    ],
+    "moola": [
+      {
+        "md": "Moon",
+        "ad": "Moon",
+        "start": "1983-10-04"
+      },
+      {
+        "md": "Moon",
+        "ad": "Mars",
+        "start": "1983-10-09"
+      },
+      {
+        "md": "Moon",
+        "ad": "Venus",
+        "start": "1983-10-14"
+      },
+      {
+        "md": "Moon",
+        "ad": "Ketu",
+        "start": "1984-01-11"
+      },
+      {
+        "md": "Moon",
+        "ad": "Jupiter",
+        "start": "1984-02-05"
+      },
+      {
+        "md": "Moon",
+        "ad": "Rahu",
+        "start": "1984-04-20"
+      },
+      {
+        "md": "Moon",
+        "ad": "Mercury",
+        "start": "1984-05-31"
+      },
+      {
+        "md": "Moon",
+        "ad": "Sun",
+        "start": "1984-06-26"
+      },
+      {
+        "md": "Moon",
+        "ad": "Saturn",
+        "start": "1984-07-23"
+      },
+      {
+        "md": "Mars",
+        "ad": "Mars",
+        "start": "1984-10-03"
+      },
+      {
+        "md": "Mars",
+        "ad": "Venus",
+        "start": "1984-10-08"
+      },
+      {
+        "md": "Mars",
+        "ad": "Ketu",
+        "start": "1985-01-05"
+      },
+      {
+        "md": "Mars",
+        "ad": "Jupiter",
+        "start": "1985-01-30"
+      },
+      {
+        "md": "Mars",
+        "ad": "Rahu",
+        "start": "1985-04-15"
+      },
+      {
+        "md": "Mars",
+        "ad": "Mercury",
+        "start": "1985-05-26"
+      },
+      {
+        "md": "Mars",
+        "ad": "Sun",
+        "start": "1985-06-21"
+      },
+      {
+        "md": "Mars",
+        "ad": "Saturn",
+        "start": "1985-07-18"
+      },
+      {
+        "md": "Mars",
+        "ad": "Moon",
+        "start": "1985-09-28"
+      },
+      {
+        "md": "Venus",
+        "ad": "Venus",
+        "start": "1985-10-03"
+      },
+      {
+        "md": "Venus",
+        "ad": "Ketu",
+        "start": "1990-03-31"
+      },
+      {
+        "md": "Venus",
+        "ad": "Jupiter",
+        "start": "1991-07-02"
+      },
+      {
+        "md": "Venus",
+        "ad": "Rahu",
+        "start": "1995-03-31"
+      },
+      {
+        "md": "Venus",
+        "ad": "Mercury",
+        "start": "1997-03-31"
+      },
+      {
+        "md": "Venus",
+        "ad": "Sun",
+        "start": "1998-07-02"
+      },
+      {
+        "md": "Venus",
+        "ad": "Saturn",
+        "start": "1999-10-04"
+      },
+      {
+        "md": "Venus",
+        "ad": "Moon",
+        "start": "2003-03-31"
+      },
+      {
+        "md": "Venus",
+        "ad": "Mars",
+        "start": "2003-07-02"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Ketu",
+        "start": "2003-10-04"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Jupiter",
+        "start": "2004-02-04"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Rahu",
+        "start": "2005-02-19"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Mercury",
+        "start": "2005-09-13"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Sun",
+        "start": "2006-01-15"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Saturn",
+        "start": "2006-05-21"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Moon",
+        "start": "2007-05-11"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Mars",
+        "start": "2007-06-06"
+      },
+      {
+        "md": "Ketu",
+        "ad": "Venus",
+        "start": "2007-07-02"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Jupiter",
+        "start": "2008-10-03"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Rahu",
+        "start": "2011-11-18"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Mercury",
+        "start": "2013-07-17"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Sun",
+        "start": "2014-08-02"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Saturn",
+        "start": "2015-08-18"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Moon",
+        "start": "2018-07-18"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Mars",
+        "start": "2018-10-03"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Venus",
+        "start": "2018-12-17"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Ketu",
+        "start": "2022-09-18"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Rahu",
+        "start": "2023-10-03"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Mercury",
+        "start": "2024-08-23"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Sun",
+        "start": "2025-03-10"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Saturn",
+        "start": "2025-10-03"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Moon",
+        "start": "2027-04-20"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Mars",
+        "start": "2027-06-01"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Venus",
+        "start": "2027-07-13"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Ketu",
+        "start": "2029-07-12"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Jupiter",
+        "start": "2030-01-30"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Mercury",
+        "start": "2031-10-03"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Sun",
+        "start": "2032-02-04"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Saturn",
+        "start": "2032-06-10"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Moon",
+        "start": "2033-05-31"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Mars",
+        "start": "2033-06-26"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Venus",
+        "start": "2033-07-22"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Ketu",
+        "start": "2034-10-23"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Jupiter",
+        "start": "2035-02-24"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Rahu",
+        "start": "2036-03-10"
+      },
+      {
+        "md": "Sun",
+        "ad": "Sun",
+        "start": "2036-10-03"
+      },
+      {
+        "md": "Sun",
+        "ad": "Saturn",
+        "start": "2037-02-03"
+      },
+      {
+        "md": "Sun",
+        "ad": "Moon",
+        "start": "2038-01-25"
+      },
+      {
+        "md": "Sun",
+        "ad": "Mars",
+        "start": "2038-02-19"
+      },
+      {
+        "md": "Sun",
+        "ad": "Venus",
+        "start": "2038-03-15"
+      },
+      {
+        "md": "Sun",
+        "ad": "Ketu",
+        "start": "2039-06-16"
+      },
+      {
+        "md": "Sun",
+        "ad": "Jupiter",
+        "start": "2039-10-24"
+      },
+      {
+        "md": "Sun",
+        "ad": "Rahu",
+        "start": "2040-11-07"
+      },
+      {
+        "md": "Sun",
+        "ad": "Mercury",
+        "start": "2041-05-26"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Saturn",
+        "start": "2041-10-03"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Moon",
+        "start": "2044-06-21"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Mars",
+        "start": "2044-09-02"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Venus",
+        "start": "2044-11-12"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Ketu",
+        "start": "2048-05-10"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Jupiter",
+        "start": "2049-04-30"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Rahu",
+        "start": "2052-03-30"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Mercury",
+        "start": "2053-10-23"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Sun",
+        "start": "2054-10-13"
+      }
+    ],
+    "ashtottari": [
+      {
+        "md": "Moon",
+        "ad": "Moon",
+        "start": "1978-06-30"
+      },
+      {
+        "md": "Moon",
+        "ad": "Mars",
+        "start": "1980-07-31"
+      },
+      {
+        "md": "Moon",
+        "ad": "Mercury",
+        "start": "1981-09-10"
+      },
+      {
+        "md": "Moon",
+        "ad": "Saturn",
+        "start": "1984-01-18"
+      },
+      {
+        "md": "Moon",
+        "ad": "Jupiter",
+        "start": "1985-06-08"
+      },
+      {
+        "md": "Moon",
+        "ad": "Rahu",
+        "start": "1988-01-28"
+      },
+      {
+        "md": "Moon",
+        "ad": "Venus",
+        "start": "1989-10-01"
+      },
+      {
+        "md": "Moon",
+        "ad": "Sun",
+        "start": "1992-08-31"
+      },
+      {
+        "md": "Mars",
+        "ad": "Mars",
+        "start": "1993-06-29"
+      },
+      {
+        "md": "Mars",
+        "ad": "Mercury",
+        "start": "1994-01-31"
+      },
+      {
+        "md": "Mars",
+        "ad": "Saturn",
+        "start": "1995-05-05"
+      },
+      {
+        "md": "Mars",
+        "ad": "Jupiter",
+        "start": "1996-01-31"
+      },
+      {
+        "md": "Mars",
+        "ad": "Rahu",
+        "start": "1997-06-29"
+      },
+      {
+        "md": "Mars",
+        "ad": "Venus",
+        "start": "1998-05-19"
+      },
+      {
+        "md": "Mars",
+        "ad": "Sun",
+        "start": "1999-12-10"
+      },
+      {
+        "md": "Mars",
+        "ad": "Moon",
+        "start": "2000-05-18"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Mercury",
+        "start": "2001-06-29"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Saturn",
+        "start": "2004-03-01"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Jupiter",
+        "start": "2005-10-01"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Rahu",
+        "start": "2008-09-27"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Venus",
+        "start": "2010-08-17"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Sun",
+        "start": "2013-12-06"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Moon",
+        "start": "2014-11-17"
+      },
+      {
+        "md": "Mercury",
+        "ad": "Mars",
+        "start": "2017-03-25"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Saturn",
+        "start": "2018-06-29"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Jupiter",
+        "start": "2019-06-02"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Rahu",
+        "start": "2021-03-05"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Venus",
+        "start": "2022-04-14"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Sun",
+        "start": "2024-03-24"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Moon",
+        "start": "2024-10-17"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Mars",
+        "start": "2026-03-05"
+      },
+      {
+        "md": "Saturn",
+        "ad": "Mercury",
+        "start": "2026-12-03"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Jupiter",
+        "start": "2028-06-29"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Rahu",
+        "start": "2031-11-03"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Venus",
+        "start": "2033-12-13"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Sun",
+        "start": "2037-08-24"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Moon",
+        "start": "2038-09-14"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Mars",
+        "start": "2041-05-01"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Mercury",
+        "start": "2042-10-01"
+      },
+      {
+        "md": "Jupiter",
+        "ad": "Saturn",
+        "start": "2045-09-27"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Rahu",
+        "start": "2047-06-29"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Venus",
+        "start": "2048-10-30"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Sun",
+        "start": "2051-02-26"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Moon",
+        "start": "2051-10-31"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Mars",
+        "start": "2053-06-29"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Mercury",
+        "start": "2054-05-18"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Saturn",
+        "start": "2056-04-07"
+      },
+      {
+        "md": "Rahu",
+        "ad": "Jupiter",
+        "start": "2057-05-18"
+      },
+      {
+        "md": "Venus",
+        "ad": "Venus",
+        "start": "2059-06-29"
+      },
+      {
+        "md": "Venus",
+        "ad": "Sun",
+        "start": "2063-07-31"
+      },
+      {
+        "md": "Venus",
+        "ad": "Moon",
+        "start": "2064-09-30"
+      },
+      {
+        "md": "Venus",
+        "ad": "Mars",
+        "start": "2067-08-31"
+      },
+      {
+        "md": "Venus",
+        "ad": "Mercury",
+        "start": "2069-03-18"
+      },
+      {
+        "md": "Venus",
+        "ad": "Saturn",
+        "start": "2072-07-09"
+      },
+      {
+        "md": "Venus",
+        "ad": "Jupiter",
+        "start": "2074-06-18"
+      },
+      {
+        "md": "Venus",
+        "ad": "Rahu",
+        "start": "2078-02-26"
+      },
+      {
+        "md": "Sun",
+        "ad": "Sun",
+        "start": "2080-06-28"
+      },
+      {
+        "md": "Sun",
+        "ad": "Moon",
+        "start": "2080-10-30"
+      },
+      {
+        "md": "Sun",
+        "ad": "Mars",
+        "start": "2081-08-30"
+      },
+      {
+        "md": "Sun",
+        "ad": "Mercury",
+        "start": "2082-02-06"
+      },
+      {
+        "md": "Sun",
+        "ad": "Saturn",
+        "start": "2083-01-17"
+      },
+      {
+        "md": "Sun",
+        "ad": "Jupiter",
+        "start": "2083-08-10"
+      },
+      {
+        "md": "Sun",
+        "ad": "Rahu",
+        "start": "2084-08-30"
+      },
+      {
+        "md": "Sun",
+        "ad": "Venus",
+        "start": "2085-04-27"
+      }
+    ],
+    "sudasa": [
+      {
+        "md": "Li",
+        "ad": "Li",
+        "start": "1983-10-04"
+      },
+      {
+        "md": "Li",
+        "ad": "Sc",
+        "start": "1984-04-30"
+      },
+      {
+        "md": "Li",
+        "ad": "Sg",
+        "start": "1984-12-02"
+      },
+      {
+        "md": "Li",
+        "ad": "Cp",
+        "start": "1985-07-02"
+      },
+      {
+        "md": "Li",
+        "ad": "Aq",
+        "start": "1986-01-30"
+      },
+      {
+        "md": "Li",
+        "ad": "Pi",
+        "start": "1986-09-03"
+      },
+      {
+        "md": "Li",
+        "ad": "Ar",
+        "start": "1987-03-31"
+      },
+      {
+        "md": "Li",
+        "ad": "Ta",
+        "start": "1987-11-03"
+      },
+      {
+        "md": "Li",
+        "ad": "Ge",
+        "start": "1988-05-31"
+      },
+      {
+        "md": "Li",
+        "ad": "Cn",
+        "start": "1988-12-31"
+      },
+      {
+        "md": "Li",
+        "ad": "Le",
+        "start": "1989-08-02"
+      },
+      {
+        "md": "Li",
+        "ad": "Vi",
+        "start": "1990-03-01"
+      },
+      {
+        "md": "Cp",
+        "ad": "Cn",
+        "start": "1990-10-03"
+      },
+      {
+        "md": "Cp",
+        "ad": "Ge",
+        "start": "1991-01-30"
+      },
+      {
+        "md": "Cp",
+        "ad": "Ta",
+        "start": "1991-06-01"
+      },
+      {
+        "md": "Cp",
+        "ad": "Ar",
+        "start": "1991-10-03"
+      },
+      {
+        "md": "Cp",
+        "ad": "Pi",
+        "start": "1992-01-30"
+      },
+      {
+        "md": "Cp",
+        "ad": "Aq",
+        "start": "1992-05-31"
+      },
+      {
+        "md": "Cp",
+        "ad": "Cp",
+        "start": "1992-10-03"
+      },
+      {
+        "md": "Cp",
+        "ad": "Sg",
+        "start": "1993-01-30"
+      },
+      {
+        "md": "Cp",
+        "ad": "Sc",
+        "start": "1993-05-31"
+      },
+      {
+        "md": "Cp",
+        "ad": "Li",
+        "start": "1993-10-03"
+      },
+      {
+        "md": "Cp",
+        "ad": "Vi",
+        "start": "1994-01-30"
+      },
+      {
+        "md": "Cp",
+        "ad": "Le",
+        "start": "1994-05-31"
+      },
+      {
+        "md": "Ar",
+        "ad": "Li",
+        "start": "1994-10-03"
+      },
+      {
+        "md": "Ar",
+        "ad": "Sc",
+        "start": "1995-01-30"
+      },
+      {
+        "md": "Ar",
+        "ad": "Sg",
+        "start": "1995-06-01"
+      },
+      {
+        "md": "Ar",
+        "ad": "Cp",
+        "start": "1995-10-03"
+      },
+      {
+        "md": "Ar",
+        "ad": "Aq",
+        "start": "1996-01-30"
+      },
+      {
+        "md": "Ar",
+        "ad": "Pi",
+        "start": "1996-05-31"
+      },
+      {
+        "md": "Ar",
+        "ad": "Ar",
+        "start": "1996-10-03"
+      },
+      {
+        "md": "Ar",
+        "ad": "Ta",
+        "start": "1997-01-30"
+      },
+      {
+        "md": "Ar",
+        "ad": "Ge",
+        "start": "1997-05-31"
+      },
+      {
+        "md": "Ar",
+        "ad": "Cn",
+        "start": "1997-10-03"
+      },
+      {
+        "md": "Ar",
+        "ad": "Le",
+        "start": "1998-01-30"
+      },
+      {
+        "md": "Ar",
+        "ad": "Vi",
+        "start": "1998-05-31"
+      },
+      {
+        "md": "Cn",
+        "ad": "Cn",
+        "start": "1998-10-03"
+      },
+      {
+        "md": "Cn",
+        "ad": "Ge",
+        "start": "1999-09-03"
+      },
+      {
+        "md": "Cn",
+        "ad": "Ta",
+        "start": "2000-08-02"
+      },
+      {
+        "md": "Cn",
+        "ad": "Ar",
+        "start": "2001-07-02"
+      },
+      {
+        "md": "Cn",
+        "ad": "Pi",
+        "start": "2002-05-31"
+      },
+      {
+        "md": "Cn",
+        "ad": "Aq",
+        "start": "2003-05-01"
+      },
+      {
+        "md": "Cn",
+        "ad": "Cp",
+        "start": "2004-03-30"
+      },
+      {
+        "md": "Cn",
+        "ad": "Sg",
+        "start": "2005-02-28"
+      },
+      {
+        "md": "Cn",
+        "ad": "Sc",
+        "start": "2006-01-30"
+      },
+      {
+        "md": "Cn",
+        "ad": "Li",
+        "start": "2007-01-01"
+      },
+      {
+        "md": "Cn",
+        "ad": "Vi",
+        "start": "2007-12-02"
+      },
+      {
+        "md": "Cn",
+        "ad": "Le",
+        "start": "2008-11-02"
+      },
+      {
+        "md": "Le",
+        "ad": "Le",
+        "start": "2009-10-03"
+      },
+      {
+        "md": "Le",
+        "ad": "Vi",
+        "start": "2010-09-02"
+      },
+      {
+        "md": "Le",
+        "ad": "Li",
+        "start": "2011-08-02"
+      },
+      {
+        "md": "Le",
+        "ad": "Sc",
+        "start": "2012-07-01"
+      },
+      {
+        "md": "Le",
+        "ad": "Sg",
+        "start": "2013-05-31"
+      },
+      {
+        "md": "Le",
+        "ad": "Cp",
+        "start": "2014-04-30"
+      },
+      {
+        "md": "Le",
+        "ad": "Aq",
+        "start": "2015-03-31"
+      },
+      {
+        "md": "Le",
+        "ad": "Pi",
+        "start": "2016-02-29"
+      },
+      {
+        "md": "Le",
+        "ad": "Ar",
+        "start": "2017-01-29"
+      },
+      {
+        "md": "Le",
+        "ad": "Ta",
+        "start": "2017-12-31"
+      },
+      {
+        "md": "Le",
+        "ad": "Ge",
+        "start": "2018-12-02"
+      },
+      {
+        "md": "Le",
+        "ad": "Cn",
+        "start": "2019-11-03"
+      },
+      {
+        "md": "Sc",
+        "ad": "Sc",
+        "start": "2020-10-03"
+      },
+      {
+        "md": "Sc",
+        "ad": "Sg",
+        "start": "2021-07-01"
+      },
+      {
+        "md": "Sc",
+        "ad": "Cp",
+        "start": "2022-03-31"
+      },
+      {
+        "md": "Sc",
+        "ad": "Aq",
+        "start": "2022-12-31"
+      },
+      {
+        "md": "Sc",
+        "ad": "Pi",
+        "start": "2023-10-03"
+      },
+      {
+        "md": "Sc",
+        "ad": "Ar",
+        "start": "2024-07-01"
+      },
+      {
+        "md": "Sc",
+        "ad": "Ta",
+        "start": "2025-03-30"
+      },
+      {
+        "md": "Sc",
+        "ad": "Ge",
+        "start": "2025-12-31"
+      },
+      {
+        "md": "Sc",
+        "ad": "Cn",
+        "start": "2026-10-03"
+      },
+      {
+        "md": "Sc",
+        "ad": "Le",
+        "start": "2027-07-02"
+      },
+      {
+        "md": "Sc",
+        "ad": "Vi",
+        "start": "2028-03-30"
+      },
+      {
+        "md": "Sc",
+        "ad": "Li",
+        "start": "2028-12-31"
+      },
+      {
+        "md": "Aq",
+        "ad": "Le",
+        "start": "2029-10-03"
+      },
+      {
+        "md": "Aq",
+        "ad": "Vi",
+        "start": "2030-02-28"
+      },
+      {
+        "md": "Aq",
+        "ad": "Li",
+        "start": "2030-08-02"
+      },
+      {
+        "md": "Aq",
+        "ad": "Sc",
+        "start": "2030-12-31"
+      },
+      {
+        "md": "Aq",
+        "ad": "Sg",
+        "start": "2031-05-31"
+      },
+      {
+        "md": "Aq",
+        "ad": "Cp",
+        "start": "2031-11-02"
+      },
+      {
+        "md": "Aq",
+        "ad": "Aq",
+        "start": "2032-03-30"
+      },
+      {
+        "md": "Aq",
+        "ad": "Pi",
+        "start": "2032-09-02"
+      },
+      {
+        "md": "Aq",
+        "ad": "Ar",
+        "start": "2033-01-29"
+      },
+      {
+        "md": "Aq",
+        "ad": "Ta",
+        "start": "2033-07-01"
+      },
+      {
+        "md": "Aq",
+        "ad": "Ge",
+        "start": "2033-12-02"
+      },
+      {
+        "md": "Aq",
+        "ad": "Cn",
+        "start": "2034-04-30"
+      },
+      {
+        "md": "Ta",
+        "ad": "Sc",
+        "start": "2034-10-03"
+      },
+      {
+        "md": "Ta",
+        "ad": "Sg",
+        "start": "2034-12-31"
+      },
+      {
+        "md": "Ta",
+        "ad": "Cp",
+        "start": "2035-03-31"
+      },
+      {
+        "md": "Ta",
+        "ad": "Aq",
+        "start": "2035-07-02"
+      },
+      {
+        "md": "Ta",
+        "ad": "Pi",
+        "start": "2035-10-03"
+      },
+      {
+        "md": "Ta",
+        "ad": "Ar",
+        "start": "2036-01-01"
+      },
+      {
+        "md": "Ta",
+        "ad": "Ta",
+        "start": "2036-03-30"
+      },
+      {
+        "md": "Ta",
+        "ad": "Ge",
+        "start": "2036-07-01"
+      },
+      {
+        "md": "Ta",
+        "ad": "Cn",
+        "start": "2036-10-02"
+      },
+      {
+        "md": "Ta",
+        "ad": "Le",
+        "start": "2036-12-31"
+      },
+      {
+        "md": "Ta",
+        "ad": "Vi",
+        "start": "2037-03-30"
+      },
+      {
+        "md": "Ta",
+        "ad": "Li",
+        "start": "2037-07-01"
+      },
+      {
+        "md": "Vi",
+        "ad": "Vi",
+        "start": "2037-10-03"
+      },
+      {
+        "md": "Vi",
+        "ad": "Le",
+        "start": "2038-10-03"
+      },
+      {
+        "md": "Vi",
+        "ad": "Cn",
+        "start": "2039-10-03"
+      },
+      {
+        "md": "Vi",
+        "ad": "Ge",
+        "start": "2040-10-02"
+      },
+      {
+        "md": "Vi",
+        "ad": "Ta",
+        "start": "2041-10-03"
+      },
+      {
+        "md": "Vi",
+        "ad": "Ar",
+        "start": "2042-10-03"
+      },
+      {
+        "md": "Vi",
+        "ad": "Pi",
+        "start": "2043-10-03"
+      },
+      {
+        "md": "Vi",
+        "ad": "Aq",
+        "start": "2044-10-02"
+      },
+      {
+        "md": "Vi",
+        "ad": "Cp",
+        "start": "2045-10-03"
+      },
+      {
+        "md": "Vi",
+        "ad": "Sg",
+        "start": "2046-10-03"
+      },
+      {
+        "md": "Vi",
+        "ad": "Sc",
+        "start": "2047-10-03"
+      },
+      {
+        "md": "Vi",
+        "ad": "Li",
+        "start": "2048-10-02"
+      },
+      {
+        "md": "Sg",
+        "ad": "Ge",
+        "start": "2049-10-03"
+      },
+      {
+        "md": "Sg",
+        "ad": "Cn",
+        "start": "2050-09-02"
+      },
+      {
+        "md": "Sg",
+        "ad": "Le",
+        "start": "2051-08-02"
+      },
+      {
+        "md": "Sg",
+        "ad": "Vi",
+        "start": "2052-07-01"
+      },
+      {
+        "md": "Sg",
+        "ad": "Li",
+        "start": "2053-05-31"
+      },
+      {
+        "md": "Sg",
+        "ad": "Sc",
+        "start": "2054-04-30"
+      },
+      {
+        "md": "Sg",
+        "ad": "Sg",
+        "start": "2055-03-31"
+      },
+      {
+        "md": "Sg",
+        "ad": "Cp",
+        "start": "2056-02-29"
+      },
+      {
+        "md": "Sg",
+        "ad": "Aq",
+        "start": "2057-01-29"
+      },
+      {
+        "md": "Sg",
+        "ad": "Pi",
+        "start": "2057-12-31"
+      },
+      {
+        "md": "Sg",
+        "ad": "Ar",
+        "start": "2058-12-02"
+      },
+      {
+        "md": "Sg",
+        "ad": "Ta",
+        "start": "2059-11-02"
+      },
+      {
+        "md": "Pi",
+        "ad": "Vi",
+        "start": "2060-10-02"
+      },
+      {
+        "md": "Pi",
+        "ad": "Le",
+        "start": "2061-01-29"
+      },
+      {
+        "md": "Pi",
+        "ad": "Cn",
+        "start": "2061-05-31"
+      },
+      {
+        "md": "Pi",
+        "ad": "Ge",
+        "start": "2061-10-02"
+      },
+      {
+        "md": "Pi",
+        "ad": "Ta",
+        "start": "2062-01-29"
+      },
+      {
+        "md": "Pi",
+        "ad": "Ar",
+        "start": "2062-05-31"
+      },
+      {
+        "md": "Pi",
+        "ad": "Pi",
+        "start": "2062-10-03"
+      },
+      {
+        "md": "Pi",
+        "ad": "Aq",
+        "start": "2063-01-30"
+      },
+      {
+        "md": "Pi",
+        "ad": "Cp",
+        "start": "2063-05-31"
+      },
+      {
+        "md": "Pi",
+        "ad": "Sg",
+        "start": "2063-10-03"
+      },
+      {
+        "md": "Pi",
+        "ad": "Sc",
+        "start": "2064-01-30"
+      },
+      {
+        "md": "Pi",
+        "ad": "Li",
+        "start": "2064-05-30"
+      },
+      {
+        "md": "Ge",
+        "ad": "Ge",
+        "start": "2064-10-02"
+      },
+      {
+        "md": "Ge",
+        "ad": "Cn",
+        "start": "2065-01-29"
+      },
+      {
+        "md": "Ge",
+        "ad": "Le",
+        "start": "2065-05-31"
+      },
+      {
+        "md": "Ge",
+        "ad": "Vi",
+        "start": "2065-10-02"
+      },
+      {
+        "md": "Ge",
+        "ad": "Li",
+        "start": "2066-01-29"
+      },
+      {
+        "md": "Ge",
+        "ad": "Sc",
+        "start": "2066-05-31"
+      },
+      {
+        "md": "Ge",
+        "ad": "Sg",
+        "start": "2066-10-03"
+      },
+      {
+        "md": "Ge",
+        "ad": "Cp",
+        "start": "2067-01-30"
+      },
+      {
+        "md": "Ge",
+        "ad": "Aq",
+        "start": "2067-05-31"
+      },
+      {
+        "md": "Ge",
+        "ad": "Pi",
+        "start": "2067-10-03"
+      },
+      {
+        "md": "Ge",
+        "ad": "Ar",
+        "start": "2068-01-30"
+      },
+      {
+        "md": "Ge",
+        "ad": "Ta",
+        "start": "2068-05-30"
+      }
+    ]
+  },
+  "varga_methods": {
+    "D2": "UMA_SHAMBHU",
+    "D4": "PARASHARA",
+    "D9": "PARASHARA",
+    "D10": "5-8"
+  },
+  "sensitive_point_orb_deg": 3.0
+}

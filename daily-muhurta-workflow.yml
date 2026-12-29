@@ -1,0 +1,66 @@
+name: Build & Publish Daily Personal Muhurta Dashboard
+
+on:
+  schedule:
+    # Runs daily at 18:35 UTC = 00:05 AM IST (right after midnight Kolkata time)
+    - cron: '35 18 * * *'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Rolling days to generate'
+        required: false
+        default: '31'
+      intent:
+        description: 'Default Pancha-Tattva intent (general, website_tech, career_deal, finance_wealth, property_home, sadhana_study)'
+        required: false
+        default: 'general'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Swiss Ephemeris
+        run: pip install pyswisseph
+
+      - name: Verify V5 Divisional Chart Math
+        run: python panchanga_engine_v5.py --self-test
+
+      - name: Generate Live Today Dashboard, Subscribable .ics & JSON Feed
+        run: |
+          mkdir -p dist
+          python build_dashboard.py \
+            --rolling-days "${{ github.event.inputs.days || '31' }}" \
+            --intent "${{ github.event.inputs.intent || 'general' }}" \
+            --out-html dist/index.html \
+            --out-ics dist/muhurta.ics \
+            --out-json dist/schedule.json \
+            --ics-filter top1_and_gold
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
