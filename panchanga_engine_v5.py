@@ -892,7 +892,7 @@ class MuhurtaScorerV5:
             tier_ord = 3
         return (1 if s['is_apex'] else 0, tier_ord, isc, s['v4'], s['v3'], 1 if s['is_override'] else 0, s['dur_m'])
 
-    def evaluate_range(self, astro_data: dict, wake_end_hhmm: str = '22:30', min_dur: int = 8, intent: str = 'general') -> dict:
+    def evaluate_range(self, astro_data: dict, wake_end_hhmm: str = '22:30', min_dur: int = 8, intent: str = 'general', hora_mode: str = 'equal') -> dict:
         tithi_segs, karana_segs = astro_data['tithi_segs'], astro_data['karana_segs']
         nak_segs, moon_segs = astro_data['nak_segs'], astro_data['moon_segs']
         full_planets = astro_data['has_exact_planets']
@@ -915,11 +915,19 @@ class MuhurtaScorerV5:
             active_dasa_lords -= {'Rahu', 'Ketu'}
 
             start_idx = CHALDEAN.index(VARA_LORD[day_name])
-            day_len, night_len = (ss - sr) / 12.0, (next_sr - ss) / 12.0
-            hora_segs = (
-                [((CHALDEAN[(start_idx + k) % 7], f"Day H{k + 1}"), sr + k * day_len, sr + (k + 1) * day_len) for k in range(12)]
-                + [((CHALDEAN[(start_idx + 12 + k) % 7], f"Night H{k + 1}"), ss + k * night_len, ss + (k + 1) * night_len) for k in range(12)]
-            )
+            if hora_mode == 'mahakala':
+                day_len, night_len = (ss - sr) / 12.0, (next_sr - ss) / 12.0
+                hora_segs = (
+                    [((CHALDEAN[(start_idx + k) % 7], f"Day H{k + 1}"), sr + k * day_len, sr + (k + 1) * day_len) for k in range(12)]
+                    + [((CHALDEAN[(start_idx + 12 + k) % 7], f"Night H{k + 1}"), ss + k * night_len, ss + (k + 1) * night_len) for k in range(12)]
+                )
+            else:
+                # JHora default 'Hora Lord': 24 equal-length Horas from Sunrise to Next Sunrise (~60 min each)
+                eq_len = (next_sr - sr) / 24.0
+                hora_segs = [
+                    ((CHALDEAN[(start_idx + k) % 7], f"H{k + 1}"), sr + k * eq_len, sr + (k + 1) * eq_len)
+                    for k in range(24)
+                ]
 
             day_mid = (sr + ss) / 2.0
             _, mid_lons = dm['planets_fn'](day_mid, lookup_seg(moon_segs, day_mid))
@@ -1631,6 +1639,7 @@ def main() -> None:
     ap.add_argument('--tz-name', help='IANA timezone name for .ics')
     ap.add_argument('--ayanamsa', default='TRUE_PUSHYA', help='TRUE_PUSHYA | LAHIRI | RAMAN | KP')
     ap.add_argument('--wake-end', default='22:30', help='Waking cutoff HH:MM')
+    ap.add_argument('--hora-mode', default='equal', choices=['equal', 'mahakala'], help='Hora division: equal (JHora Hora Lord) or mahakala (Day/Night 1/12th)')
     ap.add_argument('--html', help='Output path for V5 HTML calendar')
     ap.add_argument('--ics', help='Output path for .ics file')
     ap.add_argument('--ics-filter', default='top1_and_gold', choices=['apex', 'gold', 'top1_and_gold', 'gold_good'])
@@ -1659,7 +1668,7 @@ def main() -> None:
     else:
         ap.error("Provide `--start YYYY-MM-DD --end YYYY-MM-DD`, `--jhora-tsv <file>`, or `--self-test`.")
 
-    result = MuhurtaScorerV5(profile).evaluate_range(astro_data, wake_end_hhmm=args.wake_end, intent=args.intent)
+    result = MuhurtaScorerV5(profile).evaluate_range(astro_data, wake_end_hhmm=args.wake_end, intent=args.intent, hora_mode=args.hora_mode)
     st = result['stats']
     print(f"[{result['backend_label']}] {result['start_date']} to {result['end_date']} | Intent={args.intent} | "
           f"Waking={st['waking']} (+{st['night']} Nt) | Apex={st['Apex']} Gold={st['Gold']} Good={st['Good']} "

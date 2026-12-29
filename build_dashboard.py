@@ -41,39 +41,42 @@ import panchanga_engine_v5 as eng
 # Helpers: Serialize Evaluated Range + All 24 Horas & Exclusions per Day
 # ---------------------------------------------------------------------------
 
-def build_day_horas_payload(day_name: str, sr_rel: float, ss_rel: float, next_sr_rel: float,
-                            profile: dict, active_dasa_lords: set) -> List[dict]:
+def build_day_horas_dual(day_name: str, sr_rel: float, ss_rel: float, next_sr_rel: float,
+                         profile: dict, active_dasa_lords: set) -> Tuple[List[dict], List[dict]]:
+    """Return (horas_equal, horas_mahakala) matching JHora's 'Hora Lord' & 'Mahakala Hora'."""
     start_idx = eng.CHALDEAN.index(eng.VARA_LORD[day_name])
-    day_len = (ss_rel - sr_rel) / 12.0
-    night_len = (next_sr_rel - ss_rel) / 12.0
     hora_notes = profile['power_planets']['hora_notes']
     y_karakas = set(profile['power_planets']['yogakarakas'])
     strong = set(profile['power_planets']['strong_hora_lords'])
 
-    out = []
-    for k in range(12):
-        lord = eng.CHALDEAN[(start_idx + k) % 7]
-        s, e = sr_rel + k * day_len, sr_rel + (k + 1) * day_len
-        out.append({
-            'lord': lord, 'label': f"Day H{k + 1}", 'is_day': True,
+    def mk(lord: str, label: str, is_day: bool, s: float, e: float) -> dict:
+        return {
+            'lord': lord, 'label': label, 'is_day': is_day,
             'start_min': round(s, 2), 'end_min': round(e, 2),
             'note': hora_notes[lord],
             'is_dasa': lord in active_dasa_lords,
             'is_yk': lord in y_karakas,
             'is_strong': lord in strong,
-        })
-    for k in range(12):
-        lord = eng.CHALDEAN[(start_idx + 12 + k) % 7]
-        s, e = ss_rel + k * night_len, ss_rel + (k + 1) * night_len
-        out.append({
-            'lord': lord, 'label': f"Night H{k + 1}", 'is_day': False,
-            'start_min': round(s, 2), 'end_min': round(e, 2),
-            'note': hora_notes[lord],
-            'is_dasa': lord in active_dasa_lords,
-            'is_yk': lord in y_karakas,
-            'is_strong': lord in strong,
-        })
-    return out
+        }
+
+    # 1. Equal 1/24th of Sunrise-to-Next-Sunrise (JHora primary 'Hora Lord')
+    eq_len = (next_sr_rel - sr_rel) / 24.0
+    horas_eq = [
+        mk(eng.CHALDEAN[(start_idx + k) % 7], f"H{k + 1}", (sr_rel + (k + 0.5) * eq_len) < ss_rel,
+           sr_rel + k * eq_len, sr_rel + (k + 1) * eq_len)
+        for k in range(24)
+    ]
+
+    # 2. Unequal 1/12th Day + 1/12th Night (JHora 'Mahakala Hora')
+    day_len = (ss_rel - sr_rel) / 12.0
+    night_len = (next_sr_rel - ss_rel) / 12.0
+    horas_mk = (
+        [mk(eng.CHALDEAN[(start_idx + k) % 7], f"Day H{k + 1}", True,
+            sr_rel + k * day_len, sr_rel + (k + 1) * day_len) for k in range(12)]
+        + [mk(eng.CHALDEAN[(start_idx + 12 + k) % 7], f"Night H{k + 1}", False,
+              ss_rel + k * night_len, ss_rel + (k + 1) * night_len) for k in range(12)]
+    )
+    return horas_eq, horas_mk
 
 
 def serialize_engine_result(result: dict, astro_data: dict, profile: dict) -> List[dict]:
@@ -92,7 +95,7 @@ def serialize_engine_result(result: dict, astro_data: dict, profile: dict) -> Li
                 active_dasa_lords.update([act_dasa[sys_k]['md'], act_dasa[sys_k]['ad']])
         active_dasa_lords -= {'Rahu', 'Ketu'}
 
-        horas = build_day_horas_payload(dm['day_name'], sr_rel, ss_rel, next_sr_rel, profile, active_dasa_lords)
+        horas_eq, horas_mk = build_day_horas_dual(dm['day_name'], sr_rel, ss_rel, next_sr_rel, profile, active_dasa_lords)
 
         exclusions = [
             {'name': 'Rahu Kalam', 'start_min': round(dm['rahu'][0] - off, 1), 'end_min': round(dm['rahu'][1] - off, 1), 'label': d['rahu']},
@@ -167,7 +170,8 @@ def serialize_engine_result(result: dict, astro_data: dict, profile: dict) -> Li
             'moon_hdr': d['moon_hdr'],
             'alerts': [a['text'] for a in d['alerts']],
             'dasas': {k: f"{v['md']} / {v['ad']}" for k, v in act_dasa.items()},
-            'horas': horas,
+            'horas': horas_eq,
+            'horas_mahakala': horas_mk,
             'exclusions': exclusions,
             'slots': slots_payload,
         })
@@ -178,7 +182,7 @@ def serialize_engine_result(result: dict, astro_data: dict, profile: dict) -> Li
 # Bridge Loader: Dec 29–31, 2026 (Evaluated Through Full V5 Scorer)
 # ---------------------------------------------------------------------------
 
-def build_dec29_31_payload(dec_html_path: str, profile: dict) -> List[dict]:
+def build_dec29_31_payload(dec_html_path: str, profile: dict, hora_mode: str = 'equal') -> List[dict]:
     """Build exact V5-scored Dec 29–31, 2026 day payloads so the dashboard is live today."""
     with open(dec_html_path, 'r', encoding='utf-8') as f:
         dec4 = f.read()
@@ -238,8 +242,9 @@ def build_dec29_31_payload(dec_html_path: str, profile: dict) -> List[dict]:
                 active_dasa_lords.update([act_dasa[sys_k]['md'], act_dasa[sys_k]['ad']])
         active_dasa_lords -= {'Rahu', 'Ketu'}
 
-        horas = build_day_horas_payload(day_name, sr_rel, ss_rel, next_sr_rel, profile, active_dasa_lords)
-        hora_segs = [((h['lord'], h['label']), off + h['start_min'], off + h['end_min']) for h in horas]
+        horas_eq, horas_mk = build_day_horas_dual(day_name, sr_rel, ss_rel, next_sr_rel, profile, active_dasa_lords)
+        active_h_list = horas_mk if hora_mode == 'mahakala' else horas_eq
+        hora_segs = [((h['lord'], h['label']), off + h['start_min'], off + h['end_min']) for h in active_h_list]
 
         exclusions = []
         for nb in d['neg_blocks']:
@@ -372,7 +377,8 @@ def build_dec29_31_payload(dec_html_path: str, profile: dict) -> List[dict]:
             'moon_hdr': " → ".join(moons_seen),
             'alerts': day_alerts[:3],
             'dasas': {k: f"{v['md']} / {v['ad']}" for k, v in act_dasa.items()},
-            'horas': horas,
+            'horas': horas_eq,
+            'horas_mahakala': horas_mk,
             'exclusions': exclusions,
             'slots': slots_payload,
         })
@@ -431,7 +437,7 @@ def load_v5_html_payload(v5_html_path: str, profile: dict) -> List[dict]:
             if sys_k in act_dasa:
                 active_dasa_lords.update([act_dasa[sys_k]['md'], act_dasa[sys_k]['ad']])
         active_dasa_lords -= {'Rahu', 'Ketu'}
-        horas = build_day_horas_payload(day_name, sr_rel, ss_rel, next_sr_rel, profile, active_dasa_lords)
+        horas_eq, horas_mk = build_day_horas_dual(day_name, sr_rel, ss_rel, next_sr_rel, profile, active_dasa_lords)
 
         alerts = [unesc(x).replace('⚡', '').strip() for x in re.findall(r'<span class="alert-chip">(.*?)</span>', sec, re.S)]
 
@@ -557,7 +563,7 @@ def load_v5_html_payload(v5_html_path: str, profile: dict) -> List[dict]:
             'sr': sr_s, 'ss': ss_s, 'sunrise_tithi': sr_tithi, 'sunrise_nak': sr_nak,
             'yoga': yoga, 'yoga_status': y_stat, 'moon_hdr': moon_hdr, 'alerts': alerts,
             'dasas': {k: f"{v['md']} / {v['ad']}" for k, v in act_dasa.items()},
-            'horas': horas, 'exclusions': exclusions, 'slots': slots_payload,
+            'horas': horas_eq, 'horas_mahakala': horas_mk, 'exclusions': exclusions, 'slots': slots_payload,
         })
     return days_payload
 
@@ -904,6 +910,7 @@ const TZ_OFF_MIN = Math.round((DATA.meta.tz_offset_hours || 5.5) * 60);
 let currentIntent = DATA.meta.default_intent || 'general';
 let selectedDateIso = DAYS[0].date_iso;
 let showNight = false;
+let horaMode = DATA.meta.hora_mode || 'equal'; // 'equal' = JHora Hora Lord, 'mahakala' = Day/Night 1/12th
 let simIstMs = null; // null = Live IST; otherwise simulated epoch ms representing IST wall clock
 
 const PLANET_ICON = {{ Sun:'☀️', Moon:'🌙', Mars:'♂️', Mercury:'☿️', Jupiter:'♃', Venus:'♀️', Saturn:'♄' }};
@@ -1056,6 +1063,11 @@ function openDayInToday(iso) {{
   window.scrollTo({{ top: 0, behavior: 'smooth' }});
 }}
 
+function toggleHoraMode() {{
+  horaMode = (horaMode === 'equal') ? 'mahakala' : 'equal';
+  tickLive();
+}}
+
 function toggleNight() {{
   showNight = !showNight;
   document.getElementById('btnNight').classList.toggle('active', showNight);
@@ -1110,22 +1122,37 @@ function renderLiveCards(now, vn) {{
   const vDay = vn.day;
   const rel = vn.relMin;
 
-  // 1. Active Planetary Hora Card
-  let curH = vDay.horas.find(h => rel >= h.start_min && rel < h.end_min) || vDay.horas[vDay.horas.length - 1];
-  let hIdx = vDay.horas.indexOf(curH);
-  let nxtH = vDay.horas[hIdx + 1] || (vn.dayIdx + 1 < DAYS.length ? DAYS[vn.dayIdx + 1].horas[0] : null);
+  // 1. Active Planetary Hora Card (Supports BOTH JHora Equal Hora & Mahakala Hora)
+  const eqList = vDay.horas;
+  const mkList = vDay.horas_mahakala || vDay.horas;
+  const primaryList = horaMode === 'mahakala' ? mkList : eqList;
+  const altList = horaMode === 'mahakala' ? eqList : mkList;
+
+  const findH = (lst) => lst.find(h => rel >= h.start_min && rel < h.end_min) || (rel < lst[0].start_min ? lst[0] : lst[lst.length - 1]);
+  const curH = findH(primaryList);
+  const altH = findH(altList);
+  const hIdx = primaryList.indexOf(curH);
+  const nextDayList = vn.dayIdx + 1 < DAYS.length ? (horaMode === 'mahakala' ? (DAYS[vn.dayIdx + 1].horas_mahakala || DAYS[vn.dayIdx + 1].horas) : DAYS[vn.dayIdx + 1].horas) : null;
+  const nxtH = primaryList[hIdx + 1] || (nextDayList ? nextDayList[0] : null);
+
   const remSecH = Math.max(0, (curH.end_min - rel) * 60);
   const pctH = Math.max(0, Math.min(100, ((rel - curH.start_min) / Math.max(1, curH.end_min - curH.start_min)) * 100));
   const hBadges = (curH.is_dasa ? '<span class="chip chip-dasa">⚡ Active Dasa</span>' : '') +
                   (curH.is_yk ? '<span class="chip chip-yk">★ Yogakaraka</span>' : '');
+  const modeTitle = horaMode === 'mahakala' ? 'Mahakala Hora (Day/Night)' : 'JHora Hora Lord (Equal 1h)';
+  const altLabel = horaMode === 'mahakala' ? 'JHora Hora (Equal)' : 'Mahakala Hora';
 
   document.getElementById('cardHora').innerHTML = `
-    <div class="card-kicker"><span>Active Planetary Hora</span><span>${{esc(curH.label)}} · ${{fmtMinHHMM(curH.start_min)}}–${{fmtMinHHMM(curH.end_min)}}</span></div>
-    <div class="hora-title">${{PLANET_ICON[curH.lord] || '🪐'}} ${{esc(curH.lord)}} Hora ${{hBadges}}</div>
+    <div class="card-kicker">
+      <span>${{modeTitle}}</span>
+      <span><button class="btn" style="padding:2px 7px;font-size:.66rem;" onclick="toggleHoraMode()" title="Switch between JHora Equal Hora and Mahakala Day/Night Hora">⇄ ${{horaMode === 'mahakala' ? 'Switch to Equal' : 'Switch to Mahakala'}}</button></span>
+    </div>
+    <div class="hora-title">${{PLANET_ICON[curH.lord] || '🪐'}} ${{esc(curH.lord)}} Hora <span style="font-size:.76rem;color:#93c5fd;font-weight:700;">${{esc(curH.label)}} · ${{fmtMinHHMM(curH.start_min)}}–${{fmtMinHHMM(curH.end_min)}}</span> ${{hBadges}}</div>
     <div class="countdown-big">${{vn.inRange ? fmtCountdown(remSecH) : '—'}} <span style="font-size:.76rem;color:#94a3b8;font-weight:500;">remaining</span></div>
     <div class="prog-track"><div class="prog-fill" style="width:${{pctH.toFixed(1)}}%"></div></div>
     <div class="card-meta">Natal Power: <strong>${{esc(curH.note)}}</strong></div>
-    <div class="card-meta">Next Hora: <strong>${{nxtH ? (PLANET_ICON[nxtH.lord] + ' ' + nxtH.lord + ' (' + nxtH.label + ') at ' + fmtMinHHMM(curH.end_min)) : 'Next Sunrise'}}</strong></div>
+    <div class="card-meta">Next: <strong>${{nxtH ? (PLANET_ICON[nxtH.lord] + ' ' + nxtH.lord + ' (' + nxtH.label + ') at ' + fmtMinHHMM(curH.end_min)) : 'Next Sunrise'}}</strong></div>
+    <div class="card-meta" style="color:#93c5fd;margin-top:5px;padding-top:5px;border-top:1px dotted #33486e;">${{altLabel}}: <strong>${{PLANET_ICON[altH.lord] || ''}} ${{esc(altH.lord)}}</strong> (${{esc(altH.label)}} · ${{fmtMinHHMM(altH.start_min)}}–${{fmtMinHHMM(altH.end_min)}})</div>
   `;
 
   // 2. Right-Now Window Status Card
@@ -1534,6 +1561,7 @@ def main() -> None:
     ap.add_argument('--dec-bridge', help='Optional path to Dec V4 HTML to prepend Dec 29–31, 2026')
     ap.add_argument('--v5-html', help='Optional path to existing V5 HTML calendar to re-hydrate')
     ap.add_argument('--intent', default='general', choices=list(eng.INTENT_META.keys()))
+    ap.add_argument('--hora-mode', default='equal', choices=['equal', 'mahakala'], help='equal (JHora Hora Lord) or mahakala (Day/Night 1/12th)')
     ap.add_argument('--city', help='Override city name')
     ap.add_argument('--lat', type=float, help='Override latitude')
     ap.add_argument('--lon', type=float, help='Override longitude')
@@ -1556,7 +1584,7 @@ def main() -> None:
 
     days_payload: List[dict] = []
     if args.dec_bridge:
-        days_payload.extend(build_dec29_31_payload(args.dec_bridge, profile))
+        days_payload.extend(build_dec29_31_payload(args.dec_bridge, profile, hora_mode=args.hora_mode))
 
     result = None
     backend_lbl = "V5 Re-Hydrated HTML"
@@ -1565,21 +1593,22 @@ def main() -> None:
         backend_lbl = f"V5 Calendar ({os.path.basename(args.v5_html)})"
     elif args.jhora_tsv:
         astro_data = eng.JHoraTSVBackend(args.jhora_tsv).build_range()
-        result = eng.MuhurtaScorerV5(profile).evaluate_range(astro_data, intent=args.intent)
+        result = eng.MuhurtaScorerV5(profile).evaluate_range(astro_data, intent=args.intent, hora_mode=args.hora_mode)
         days_payload.extend(serialize_engine_result(result, astro_data, profile))
         backend_lbl = result['backend_label']
     elif args.rolling_days:
         tz_now = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=tz_off)
-        sd = tz_now.date()
-        ed = sd + dt.timedelta(days=args.rolling_days - 1)
+        # Always include yesterday so pre-sunrise hours (00:00–06:30) resolve to the active Vedic day!
+        sd = tz_now.date() - dt.timedelta(days=1)
+        ed = tz_now.date() + dt.timedelta(days=args.rolling_days - 1)
         astro_data = eng.SwissEphBackend(lat, lon, tz_off, args.ayanamsa).build_range(sd, ed)
-        result = eng.MuhurtaScorerV5(profile).evaluate_range(astro_data, intent=args.intent)
+        result = eng.MuhurtaScorerV5(profile).evaluate_range(astro_data, intent=args.intent, hora_mode=args.hora_mode)
         days_payload.extend(serialize_engine_result(result, astro_data, profile))
         backend_lbl = result['backend_label']
     elif args.start and args.end:
         sd, ed = dt.date.fromisoformat(args.start), dt.date.fromisoformat(args.end)
         astro_data = eng.SwissEphBackend(lat, lon, tz_off, args.ayanamsa).build_range(sd, ed)
-        result = eng.MuhurtaScorerV5(profile).evaluate_range(astro_data, intent=args.intent)
+        result = eng.MuhurtaScorerV5(profile).evaluate_range(astro_data, intent=args.intent, hora_mode=args.hora_mode)
         days_payload.extend(serialize_engine_result(result, astro_data, profile))
         backend_lbl = result['backend_label']
     else:
@@ -1595,6 +1624,7 @@ def main() -> None:
             'tz_offset_hours': tz_off, 'tz_name': tz_name,
             'ayanamsa': args.ayanamsa,
             'default_intent': args.intent,
+            'hora_mode': args.hora_mode,
             'start_date': days_payload[0]['date_iso'],
             'end_date': days_payload[-1]['date_iso'],
             'generated_utc': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
