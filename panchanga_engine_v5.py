@@ -295,7 +295,8 @@ def get_active_dasas(profile: dict, date_iso: str) -> dict:
 
 
 class SwissEphBackend:
-    def __init__(self, lat: float, lon: float, tz_offset_hours: float, ayanamsa: str = 'TRUE_PUSHYA'):
+    def __init__(self, lat: float, lon: float, tz_offset_hours: float, ayanamsa: str = 'TRUE_PUSHYA',
+                 ephe_path: Optional[str] = None):
         if not HAS_SWISSEPH:
             raise RuntimeError(
                 "pyswisseph is not installed. Install it via `pip install pyswisseph` "
@@ -303,14 +304,38 @@ class SwissEphBackend:
             )
         self.lat, self.lon, self.tz_off = lat, lon, tz_offset_hours
         self.ayanamsa_name = ayanamsa.upper()
+
+        # Locate Swiss Ephemeris data files (SE_EPHE_PATH or local ./ephe folder)
+        cand_paths = [
+            ephe_path,
+            os.environ.get('SE_EPHE_PATH'),
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ephe'),
+            os.path.abspath('ephe'),
+        ]
+        resolved_ephe = next((p for p in cand_paths if p and os.path.isdir(p)), None)
+        if resolved_ephe:
+            swe.set_ephe_path(resolved_ephe)
+
+        has_se1 = bool(
+            resolved_ephe
+            and os.path.isfile(os.path.join(resolved_ephe, 'sepl_18.se1'))
+            and os.path.isfile(os.path.join(resolved_ephe, 'semo_18.se1'))
+        )
+        has_stars = bool(resolved_ephe and os.path.isfile(os.path.join(resolved_ephe, 'sefstars.txt')))
+        self.ephe_flag = swe.FLG_SWIEPH if has_se1 else swe.FLG_MOSEPH
+
         sidm_map = {
             'TRUE_PUSHYA': getattr(swe, 'SIDM_TRUE_PUSHYA', 29),
             'LAHIRI': swe.SIDM_LAHIRI, 'RAMAN': swe.SIDM_RAMAN, 'KP': swe.SIDM_KRISHNAMURTI,
         }
         if self.ayanamsa_name not in sidm_map:
             raise ValueError(f"Unsupported ayanamsa '{ayanamsa}'. Use one of {list(sidm_map.keys())}")
+        if self.ayanamsa_name == 'TRUE_PUSHYA' and not has_stars:
+            # SIDM_TRUE_PUSHYA needs sefstars.txt; fall back to Lahiri if missing rather than crashing
+            print("WARNING: sefstars.txt not found in ephe path; falling back from TRUE_PUSHYA to LAHIRI.")
+            self.ayanamsa_name = 'LAHIRI'
         swe.set_sid_mode(sidm_map[self.ayanamsa_name], 0, 0)
-        self.flags = swe.FLG_SWIEPH | swe.FLG_SIDEREAL
+        self.flags = self.ephe_flag | swe.FLG_SIDEREAL
 
     def local_dt_to_jd(self, d: dt.date, minutes_from_midnight: float) -> float:
         return swe.julday(d.year, d.month, d.day, (minutes_from_midnight / 60.0) - self.tz_off)
@@ -325,7 +350,7 @@ class SwissEphBackend:
         return swe.calc_ut(jd, body, self.flags)[0][0] % 360.0
 
     def get_longitudes_at_jd(self, jd: float) -> Dict[str, float]:
-        _, ascmc = swe.houses_ex(jd, self.lat, self.lon, b'P', swe.FLG_SIDEREAL)
+        _, ascmc = swe.houses_ex(jd, self.lat, self.lon, b'P', self.flags)
         rahu = self._planet_lon(jd, swe.TRUE_NODE)
         return {
             'Lagna': ascmc[0] % 360.0,
@@ -336,14 +361,16 @@ class SwissEphBackend:
         }
 
     def get_asc_rashi(self, jd: float) -> int:
-        _, ascmc = swe.houses_ex(jd, self.lat, self.lon, b'P', swe.FLG_SIDEREAL)
+        _, ascmc = swe.houses_ex(jd, self.lat, self.lon, b'P', self.flags)
         return int((ascmc[0] % 360.0) // 30.0) + 1
 
     def get_sunrise_sunset(self, d: dt.date, base_date: dt.date) -> Tuple[float, float]:
         jd_start = self.local_dt_to_jd(d, 0.0)
         geopos = (self.lon, self.lat, 0.0)
-        _, tret_r = swe.rise_trans(jd_start, swe.SUN, rsmi=swe.CALC_RISE | swe.BIT_DISC_CENTER | swe.BIT_NO_REFRACTION, geopos=geopos)
-        _, tret_s = swe.rise_trans(tret_r[0], swe.SUN, rsmi=swe.CALC_SET | swe.BIT_DISC_CENTER | swe.BIT_NO_REFRACTION, geopos=geopos)
+        rsmi_r = swe.CALC_RISE | swe.BIT_DISC_CENTER | swe.BIT_NO_REFRACTION
+        rsmi_s = swe.CALC_SET | swe.BIT_DISC_CENTER | swe.BIT_NO_REFRACTION
+        _, tret_r = swe.rise_trans(jd_start, swe.SUN, rsmi_r, geopos, 0.0, 0.0, self.ephe_flag)
+        _, tret_s = swe.rise_trans(tret_r[0], swe.SUN, rsmi_s, geopos, 0.0, 0.0, self.ephe_flag)
         return self.jd_to_abs_min(tret_r[0], base_date), self.jd_to_abs_min(tret_s[0], base_date)
 
     def _tithi_val(self, jd: float) -> int:
