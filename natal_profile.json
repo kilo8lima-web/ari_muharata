@@ -2607,9 +2607,12 @@
   },
   "varga_methods": {
     "D2": "UMA_SHAMBHU",
+    "D3": "SOMANATHA",
     "D4": "PARASHARA",
+    "D7": "SOMANATHA",
     "D9": "PARASHARA",
-    "D10": "5-8"
+    "D10": "5-8",
+    "D16": "SOMANATHA"
   },
   "sensitive_point_orb_deg": 3.0
 }

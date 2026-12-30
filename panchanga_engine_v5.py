@@ -1,25 +1,16 @@
 #!/usr/bin/env python3
 """
-Phase 2 Personal Daily Panchanga & Muhurta Engine (V5 — Live Vargas + Intent Engine)
-====================================================================================
-Dual-Backend Sidereal Engine (Pushya Paksha Ayanamsa matching Jagannatha Hora):
-  1. Swiss Ephemeris (`pyswisseph`) — full autonomous mode for any date range & city,
-     computing exact live Muhurta D9, D10 (5-8), D2 (Uma Shambhu), and D4 charts +
-     exact ±3° transit alerts on Bhrigu Bindu, Sree Lagna, Varnada & Indu Lagna.
-  2. Jagannatha Hora TSV (`--jhora-tsv`) — zero-dependency mode with exact Lagna+Moon
-     V5 divisional resonance & Moon sensitive-point alerts.
-
-Quick Start (Swiss Ephemeris):
-  pip install pyswisseph
-  python panchanga_engine_v5.py --start 2027-02-01 --end 2027-02-28 \
-      --intent website_tech --html feb-2027-v5.html --ics feb-2027-v5.ics
-
-Zero-Dependency JHora TSV Mode:
-  python panchanga_engine_v5.py --jhora-tsv "Jan 27" \
-      --intent general --html jan-2027-v5.html --ics jan-2027-v5.ics
-
-Self-Test Divisional Formulas Against natal_profile.json:
-  python panchanga_engine_v5.py --self-test
+Personal Daily Panchanga & Muhurta Engine (V6 — Unified PVR Score + 8-Chart Sniper)
+===================================================================================
+Pushya Paksha Sidereal Engine matching Jagannatha Hora (P.V.R. Narasimha Rao):
+  • Single Unified PVR Foundation Score (0–20) = Panchanga 5-Tattvas (0–8) + D1 & Equal Hora (0–12)
+  • Exact Sub-Hora Divisional Sniper Windows + Sandhi Buffers across 7 physical/comfort Vargas:
+    D10 (5–8 · Business), D2 (Uma Shambhu · Finance), D3 (Somanatha · Action),
+    D4 (Parashara · Home), D7 (Somanatha · Creative/Kids), D9 (Parashara · Relations),
+    D16 (Somanatha · Vehicles/Comforts)
+  • Deep Varga Audit: Dignity, Karya House/Lord, Kartari, Argala, Vargottama/D1 Bridge,
+    PVR Panchanga-Lords-in-Varga, and Deep Natal Varga Cross-Mapping
+  • Planetary Conditions (`FLG_SPEED`): Combustion, Retrograde, Gandanta, Planetary War, Tithi Sandhi
 """
 
 from __future__ import annotations
@@ -27,7 +18,6 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
-import html
 import json
 import os
 import re
@@ -58,7 +48,22 @@ RASHI_COLS = [
     '7_Tula', '8_Vruschikam', '9_Dhanur', '10_Makaram', '11_Kumbham', '12_Meenam'
 ]
 FIXED_SIGNS = {2, 5, 8, 11}
-MOVABLE_SIGNS = {1, 4, 7, 10}
+PLANETS_9 = ('Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu')
+PLANET_ABBR = {
+    'Sun': 'Su', 'Moon': 'Mo', 'Mars': 'Ma', 'Mercury': 'Me', 'Jupiter': 'Ju',
+    'Venus': 'Ve', 'Saturn': 'Sa', 'Rahu': 'Ra', 'Ketu': 'Ke'
+}
+NAT_MALEFICS = {'Sun', 'Mars', 'Saturn', 'Rahu', 'Ketu'}
+EXALT_SIGN = {'Sun': 1, 'Moon': 2, 'Mars': 10, 'Mercury': 6, 'Jupiter': 4, 'Venus': 12, 'Saturn': 7}
+DEBIL_SIGN = {'Sun': 7, 'Moon': 8, 'Mars': 4, 'Mercury': 12, 'Jupiter': 10, 'Venus': 6, 'Saturn': 1}
+OWN_SIGNS = {
+    'Sun': {5}, 'Moon': {4}, 'Mars': {1, 8}, 'Mercury': {3, 6},
+    'Jupiter': {9, 12}, 'Venus': {2, 7}, 'Saturn': {10, 11}, 'Rahu': {11}, 'Ketu': {8}
+}
+COMBUST_ORBS = {
+    'Moon': (12.0, 12.0), 'Mars': (17.0, 17.0), 'Mercury': (14.0, 12.0),
+    'Jupiter': (11.0, 11.0), 'Venus': (10.0, 8.0), 'Saturn': (15.0, 15.0),
+}
 
 TITHI_NAMES = [
     ('Sukla', 'Pratipat'), ('Sukla', 'Dwitiya'), ('Sukla', 'Tritiya'), ('Sukla', 'Chaturthi'), ('Sukla', 'Panchami'),
@@ -73,6 +78,13 @@ TITHI_SHORT = {i + 1: f"{'S' if p == 'Sukla' else 'K'}{i % 15 + 1} {n[:4]}" for 
 TITHI_SHORT[15] = 'S15 Purnima'
 TITHI_SHORT[30] = 'K15 Amavasya'
 RIKTA_TITHIS = {4, 9, 14, 19, 24, 29}
+TITHI_LORD_SEQ = [
+    'Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu',
+    'Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'
+]
+
+def get_tithi_lord(tnum: int) -> str:
+    return 'Rahu' if tnum == 30 else TITHI_LORD_SEQ[(tnum - 1) % 15]
 
 NAK_LIST = [
     'Aswi', 'Bhar', 'Krit', 'Rohi', 'Mrig', 'Ardr', 'Puna', 'Push', 'Asre',
@@ -87,7 +99,10 @@ NAK_FULL = {
     'Mool': 'Moola', 'PSha': 'P.Ashadha', 'USha': 'U.Ashadha', 'Srav': 'Shravana', 'Dhan': 'Dhanishta', 'Sata': 'Shatabhisha',
     'PBha': 'P.Bhadra', 'UBha': 'U.Bhadra', 'Reva': 'Revati'
 }
-TECH_CRAFT_NAKS = {12, 13, 14, 15, 16, 22, 27}
+NAK_LORD_SEQ = ['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury']
+
+def get_nak_lord(nnum: int) -> str:
+    return NAK_LORD_SEQ[(nnum - 1) % 9]
 
 YOGA_NAMES = [
     'Vishkambha', 'Priti', 'Ayushman', 'Soubhagya', 'Sobhana', 'Atiganda', 'Sukarman', 'Dhriti', 'Soola',
@@ -96,25 +111,15 @@ YOGA_NAMES = [
 ]
 YOGA_BAD = {'Vishkambha', 'Atiganda', 'Soola', 'Ganda', 'Vyaghata', 'Vajra', 'Parigha'}
 YOGA_VETO = {'Vyatipata', 'Vaidhriti'}
-
-TARA_NAMES = {
-    1: 'Janma', 2: 'Sampat', 3: 'Vipat', 4: 'Kshema', 5: 'Pratyak',
-    6: 'Sadhana', 7: 'Naidhana', 8: 'Mitra', 9: 'Parama Mitra'
-}
+TARA_NAMES = {1: 'Janma', 2: 'Sampat', 3: 'Vipat', 4: 'Kshema', 5: 'Pratyak', 6: 'Sadhana', 7: 'Naidhana', 8: 'Mitra', 9: 'Parama Mitra'}
 
 WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 VARA_NUM = {'Sunday': 1, 'Monday': 2, 'Tuesday': 3, 'Wednesday': 4, 'Thursday': 5, 'Friday': 6, 'Saturday': 7}
-VARA_LORD = {
-    'Sunday': 'Sun', 'Monday': 'Moon', 'Tuesday': 'Mars', 'Wednesday': 'Mercury',
-    'Thursday': 'Jupiter', 'Friday': 'Venus', 'Saturday': 'Saturn'
-}
+VARA_LORD = {'Sunday': 'Sun', 'Monday': 'Moon', 'Tuesday': 'Mars', 'Wednesday': 'Mercury', 'Thursday': 'Jupiter', 'Friday': 'Venus', 'Saturday': 'Saturn'}
 RAHU_SLICE = {'Sunday': 8, 'Monday': 2, 'Tuesday': 7, 'Wednesday': 5, 'Thursday': 6, 'Friday': 4, 'Saturday': 3}
 YAMA_SLICE = {'Sunday': 5, 'Monday': 4, 'Tuesday': 3, 'Wednesday': 2, 'Thursday': 1, 'Friday': 7, 'Saturday': 6}
 GULIKA_SLICE = {'Sunday': 7, 'Monday': 6, 'Tuesday': 5, 'Wednesday': 4, 'Thursday': 3, 'Friday': 2, 'Saturday': 1}
-DURMUHURTA_SLICES = {
-    'Sunday': [14], 'Monday': [8, 12], 'Tuesday': [4, 11], 'Wednesday': [8],
-    'Thursday': [12, 13], 'Friday': [4, 9], 'Saturday': [1, 2],
-}
+DURMUHURTA_SLICES = {'Sunday': [14], 'Monday': [8, 12], 'Tuesday': [4, 11], 'Wednesday': [8], 'Thursday': [12, 13], 'Friday': [4, 9], 'Saturday': [1, 2]}
 VARJYA_START_GHATIS = {
     1: 50, 2: 4, 3: 30, 4: 40, 5: 14, 6: 21, 7: 30, 8: 20, 9: 32,
     10: 30, 11: 20, 12: 1, 13: 21, 14: 20, 15: 14, 16: 14, 17: 10, 18: 14,
@@ -122,13 +127,8 @@ VARJYA_START_GHATIS = {
 }
 
 CHALDEAN = ['Sun', 'Venus', 'Mercury', 'Moon', 'Saturn', 'Jupiter', 'Mars']
-SIGN_LORD = {
-    1: 'Mars', 2: 'Venus', 3: 'Mercury', 4: 'Moon', 5: 'Sun', 6: 'Mercury',
-    7: 'Venus', 8: 'Mars', 9: 'Jupiter', 10: 'Saturn', 11: 'Saturn', 12: 'Jupiter'
-}
+SIGN_LORD = {1: 'Mars', 2: 'Venus', 3: 'Mercury', 4: 'Moon', 5: 'Sun', 6: 'Mercury', 7: 'Venus', 8: 'Mars', 9: 'Jupiter', 10: 'Saturn', 11: 'Saturn', 12: 'Jupiter'}
 MKS_HOUSE = {'Sun': 12, 'Moon': 8, 'Mars': 7, 'Mercury': 7, 'Jupiter': 3, 'Venus': 6, 'Saturn': 1, 'Rahu': 9}
-NAT_MALEFICS = {'Sun', 'Mars', 'Saturn', 'Rahu', 'Ketu'}
-
 MOV_KARANAS = ['Bava', 'Balava', 'Kaulava', 'Taitula', 'Garija', 'Vanija', 'Vishti']
 KARANA_LORD = {
     'Bava': 'Sun', 'Balava': 'Moon', 'Kaulava': 'Mars', 'Taitula': 'Mercury',
@@ -137,47 +137,77 @@ KARANA_LORD = {
 }
 FIXED_OR_VISHTI = {'Vishti', 'Sakuni', 'Chatushpada', 'Naga', 'Kimstughna'}
 
-INTENT_META = {
-    'general': {
-        'label': 'Balanced Daily Muhurta', 'short': 'Balanced', 'varga': 'D9+D10',
-        'tattva': 'All 5 Tattvas balanced',
-        'desc': 'Standard dual-layer V3 + V4 + live D9/D10 divisional average.'
+ACTION_VARGAS = ('D10', 'D2', 'D3', 'D4', 'D7', 'D9', 'D16')
+
+VARGA_DOMAIN_META = {
+    'D10': {
+        'varga': 'D10', 'icon': '💼', 'short': 'Business', 'label': 'Business & Career (D10)',
+        'formula_label': '5–8 Dasamsa', 'karya_houses': [10, 7], 'karakas': ['Sun', 'Mercury', 'Saturn'],
+        'panchanga_keys': ['hora', 'vara', 'karana'], 'sandhi_buf': 1.5, 'min_clean': 4.5,
+        'desc': 'Deals, client pitches, contracts, launches, authority & workplace decisions.',
+        'natal_power_signs': {4, 5, 7, 8, 10}, 'natal_caution_signs': {9},
     },
-    'website_tech': {
-        'label': 'Website / Tech Launch & Publishing', 'short': 'Website/Tech', 'varga': 'D10',
-        'tattva': 'Prithvi (Karana) + Vayu (Star) + Mercury/Venus',
-        'desc': 'Prioritizes Fixed Lagna, clean Mercury, appealing Venus, non-Vishti Karana & live D10.'
+    'D2': {
+        'varga': 'D2', 'icon': '💰', 'short': 'Finance', 'label': 'Finance & Wealth (D2)',
+        'formula_label': 'Uma Shambhu Hora', 'karya_houses': [2, 11], 'karakas': ['Jupiter', 'Venus', 'Sun'],
+        'panchanga_keys': ['hora', 'tithi'], 'sandhi_buf': 1.5, 'min_clean': 5.0,
+        'desc': 'Banking, investments, invoicing, pricing, cashflow & financial commitments.',
+        'natal_power_signs': {11, 9, 4}, 'natal_caution_signs': {12, 1},
     },
-    'career_deal': {
-        'label': 'Career, Client Pitch & Contracts', 'short': 'Career/Deals', 'varga': 'D10',
-        'tattva': 'Agni (Vara) + Jala (Tithi) + 10th House',
-        'desc': 'Prioritizes high SAV, non-Rikta/non-Vishti timing, strong 10H, power Horas & live D10.'
+    'D3': {
+        'varga': 'D3', 'icon': '⚡', 'short': 'Action', 'label': 'Action & Outreach (D3)',
+        'formula_label': 'Somanatha Drekkana', 'karya_houses': [3, 11], 'karakas': ['Mars', 'Mercury', 'Sun'],
+        'panchanga_keys': ['hora', 'vara', 'nak'], 'sandhi_buf': 1.5, 'min_clean': 5.0,
+        'desc': 'Bold starts, publishing, writing, outreach, short trips & rapid execution.',
+        'natal_power_signs': {4, 2, 5, 6, 1}, 'natal_caution_signs': {11},
     },
-    'finance_wealth': {
-        'label': 'Finance, Banking & Investments', 'short': 'Finance/D2', 'varga': 'D2',
-        'tattva': 'Jala (Tithi) + Prithvi (Karana) + Uma Shambhu D2',
-        'desc': 'Prioritizes Dhana/Laabha Tithis, Fixed Lagna, Venus/Jupiter/Sun Hora & live D2 (US).'
+    'D4': {
+        'varga': 'D4', 'icon': '🏠', 'short': 'Home', 'label': 'Home & Property (D4)',
+        'formula_label': 'Parashara Chaturthamsa', 'karya_houses': [4], 'karakas': ['Mars', 'Venus', 'Moon'],
+        'panchanga_keys': ['hora', 'karana'], 'sandhi_buf': 1.5, 'min_clean': 5.0,
+        'desc': 'Real estate, home setup, leases, renovations, land & domestic stability.',
+        'natal_power_signs': {12, 6, 8, 10}, 'natal_caution_signs': {5, 11},
     },
-    'property_home': {
-        'label': 'Property, Real Estate & Home', 'short': 'Property/D4', 'varga': 'D4',
-        'tattva': 'Prithvi (Karana) + Fixed Lagna + 4th House',
-        'desc': 'Prioritizes Fixed Lagna, strong 4th House/Mars/Venus, zero Vishti/Rikta & live D4.'
+    'D7': {
+        'varga': 'D7', 'icon': '🌱', 'short': 'Creative', 'label': 'Creative & Children (D7)',
+        'formula_label': 'Somanatha Saptamsa', 'karya_houses': [5, 9], 'karakas': ['Jupiter', 'Venus', 'Moon'],
+        'panchanga_keys': ['hora', 'tithi'], 'sandhi_buf': 1.5, 'min_clean': 4.5,
+        'desc': 'New creations, original IP/products, creative ideation & children/family joy.',
+        'natal_power_signs': {8, 11, 9}, 'natal_caution_signs': {7, 6, 12},
     },
-    'sadhana_study': {
-        'label': 'Spiritual Sadhana, Mantra & Deep Study', 'short': 'Sadhana/Study', 'varga': 'D9',
-        'tattva': 'Akasha (Yoga) + Vayu (Star) + 5H/9H Dharma',
-        'desc': 'Flips Vyatipata/Vaidhriti/Amavasya/Purnima into spiritual boosters + rewards live D9.'
+    'D9': {
+        'varga': 'D9', 'icon': '❤️', 'short': 'Relations', 'label': 'Personal Relations (D9)',
+        'formula_label': 'Parashara Navamsa', 'karya_houses': [1, 7, 9], 'karakas': ['Venus', 'Jupiter', 'Moon'],
+        'panchanga_keys': ['hora', 'tithi'], 'sandhi_buf': 1.5, 'min_clean': 4.5,
+        'desc': 'Personal relationships, spouse, trusted alliances, vows & dharmic fruit.',
+        'natal_power_signs': {4, 2, 10, 8, 5}, 'natal_caution_signs': {3},
+    },
+    'D16': {
+        'varga': 'D16', 'icon': '🚗', 'short': 'Vehicles', 'label': 'Vehicles & Comforts (D16)',
+        'formula_label': 'Somanatha Shodasamsa', 'karya_houses': [4, 11], 'karakas': ['Venus', 'Mars', 'Moon'],
+        'panchanga_keys': ['hora', 'karana'], 'sandhi_buf': 1.0, 'min_clean': 3.5,
+        'desc': 'Buying vehicles, laptops/tech gear, luxury comforts & pleasure travel.',
+        'natal_power_signs': {2, 10, 3}, 'natal_caution_signs': {7, 1},
     },
 }
 
+INTENT_META = {
+    'general': {'label': 'Unified PVR Ranking', 'short': 'All Areas', 'varga': 'ALL', 'desc': 'Single PVR score (0–20) with automatic divisional spotlights.'},
+    'website_tech': {'label': 'Business / Tech (D10)', 'short': 'Business', 'varga': 'D10', 'desc': 'Filter unified PVR ranking for strong D10 windows.'},
+    'career_deal': {'label': 'Business & Deals (D10)', 'short': 'Business', 'varga': 'D10', 'desc': 'Filter unified PVR ranking for strong D10 windows.'},
+    'finance_wealth': {'label': 'Finance & Wealth (D2)', 'short': 'Finance', 'varga': 'D2', 'desc': 'Filter unified PVR ranking for strong D2 windows.'},
+    'property_home': {'label': 'Home & Property (D4)', 'short': 'Home', 'varga': 'D4', 'desc': 'Filter unified PVR ranking for strong D4 windows.'},
+    'sadhana_study': {'label': 'Relations & Dharma (D9)', 'short': 'Relations', 'varga': 'D9', 'desc': 'Filter unified PVR ranking for strong D9 windows.'},
+}
+
 SENSITIVE_LABELS = {
-    'Bhrigu Bindu': ('Bhrigu Bindu', 'Destiny/Breakthrough'),
-    'Sree Lagna': ('Sree Lagna', 'Lakshmi/Prosperity'),
-    'Varnada Lagna': ('Varnada Lagna', 'Career/Standing'),
-    'Indu Lagna': ('Indu Lagna', 'Wealth/Cashflow'),
-    'Lagna': ('Natal Lagna', 'Self/Vitality'),
-    'Sun - AK': ('Natal AK Sun', 'Soul/Authority'),
-    'Mercury - AmK/DK': ('Natal AmK Merc', 'Career/Tech'),
+    'Bhrigu Bindu': ('Bhrigu Bindu', 'Destiny/Breakthrough', 'D9'),
+    'Sree Lagna': ('Sree Lagna', 'Lakshmi/Prosperity', 'D2'),
+    'Varnada Lagna': ('Varnada Lagna', 'Career/Standing', 'D10'),
+    'Indu Lagna': ('Indu Lagna', 'Wealth/Cashflow', 'D2'),
+    'Lagna': ('Natal Lagna', 'Self/Vitality', 'D1'),
+    'Sun - AK': ('Natal AK Sun', 'Soul/Authority', 'D10'),
+    'Mercury - AmK/DK': ('Natal AmK Merc', 'Career/Tech', 'D10'),
 }
 
 
@@ -186,39 +216,59 @@ def calc_varga_rashi(lon: float, varga: str, methods: Optional[dict] = None) -> 
     lon = lon % 360.0
     s = int(lon // 30.0)
     deg = lon % 30.0
-
+    if varga == 'D1':
+        return s + 1
     if varga == 'D2':
         mode = methods.get('D2', 'UMA_SHAMBHU').upper()
         part = int(deg // 15.0)
         if mode == 'UMA_SHAMBHU':
-            r0 = (2 * s + part) % 12 if (s % 2 == 0) else (2 * s + 1 - part) % 12
-            return r0 + 1
+            return ((2 * s + part) % 12 if (s % 2 == 0) else (2 * s + 1 - part) % 12) + 1
         if mode == 'PARIVRITTI':
             return ((2 * s + part) % 12) + 1
         return (5 if part == 0 else 4) if (s % 2 == 0) else (4 if part == 0 else 5)
-
+    if varga == 'D3':
+        mode = methods.get('D3', 'SOMANATHA').upper()
+        part = int(deg // 10.0)
+        if mode == 'SOMANATHA':
+            return ((3 * s + part) % 12 if (s % 2 == 0) else (3 * s + 2 - part) % 12) + 1
+        if mode == 'PARIVRITTI':
+            return ((3 * s + part) % 12) + 1
+        return ((s + part * 4) % 12) + 1
     if varga == 'D4':
-        part = int(deg // 7.5)
-        return ((s + part * 3) % 12) + 1
-
+        return ((s + int(deg // 7.5) * 3) % 12) + 1
+    if varga == 'D7':
+        mode = methods.get('D7', 'SOMANATHA').upper()
+        part = int(deg // (30.0 / 7.0))
+        if mode == 'SOMANATHA':
+            return ((s + part) % 12 if (s % 2 == 0) else (s + 6 - part) % 12) + 1
+        start = s if (s % 2 == 0) else (s + 6) % 12
+        return ((start + part) % 12) + 1
     if varga == 'D9':
         return (int(lon // (30.0 / 9.0)) % 12) + 1
-
     if varga == 'D10':
         mode = methods.get('D10', '5-8').upper()
         part = int(deg // 3.0)
         if mode == '5-8':
-            r0 = (s + part) % 12 if (s % 2 == 0) else (s + 4 - part) % 12
-            return r0 + 1
+            return ((s + part) % 12 if (s % 2 == 0) else (s + 4 - part) % 12) + 1
         start = s if (s % 2 == 0) else (s + 8) % 12
         return ((start + part) % 12) + 1
-
+    if varga == 'D16':
+        mode = methods.get('D16', 'SOMANATHA').upper()
+        part = int(deg // (30.0 / 16.0))
+        if mode == 'SOMANATHA':
+            return ((((s % 3) * 4 + part) % 12) if (s % 2 == 0) else (((s % 3) * 4 + 3 - part) % 12)) + 1
+        return (((s % 3) * 4 + part) % 12) + 1
     raise ValueError(f"Unsupported varga: {varga}")
 
 
 def angular_diff(a: float, b: float) -> float:
     d = abs((a - b) % 360.0)
     return min(d, 360.0 - d)
+
+
+def is_gandanta(lon: float) -> bool:
+    lon = lon % 360.0
+    return any(angular_diff(lon, j) <= (3.0 + 20.0 / 60.0) for j in (0.0, 120.0, 240.0))
 
 
 def house_sign(lr: int, h: int) -> int:
@@ -230,8 +280,7 @@ def sign_house(r: int, lr: int) -> int:
 
 
 def parse_hm(s: str) -> Optional[int]:
-    if not s or not s.strip():
-        return None
+    if not s or not s.strip(): return None
     h, m = map(int, s.strip().split(':'))
     return h * 60 + m
 
@@ -257,8 +306,7 @@ def subtract_intervals(base: List[Tuple[float, float]], bad: List[Tuple[float, f
     for bs, be in bad:
         nxt = []
         for s, e in res:
-            if be <= s or bs >= e:
-                nxt.append((s, e))
+            if be <= s or bs >= e: nxt.append((s, e))
             else:
                 if bs > s: nxt.append((s, bs))
                 if be < e: nxt.append((be, e))
@@ -294,48 +342,65 @@ def get_active_dasas(profile: dict, date_iso: str) -> dict:
     return out
 
 
+def compute_planetary_conditions(lons: Dict[str, float], speeds: Optional[Dict[str, float]] = None,
+                                 lats: Optional[Dict[str, float]] = None) -> dict:
+    speeds, lats = speeds or {}, lats or {}
+    retro = {p for p in ('Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn') if speeds.get(p, 1.0) < 0.0}
+    combust: Dict[str, float] = {}
+    if 'Sun' in lons:
+        sun_lon = lons['Sun']
+        for p, (od, or_) in COMBUST_ORBS.items():
+            if p in lons:
+                diff = angular_diff(lons[p], sun_lon)
+                if diff <= (or_ if p in retro else od):
+                    combust[p] = round(diff, 2)
+    war_losers, wars = set(), []
+    wb = [p for p in ('Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn') if p in lons]
+    for a in range(len(wb)):
+        for b in range(a + 1, len(wb)):
+            pa, pb = wb[a], wb[b]
+            diff = angular_diff(lons[pa], lons[pb])
+            if diff <= 1.0:
+                w, l = (pa, pb) if lats.get(pa, 0.0) >= lats.get(pb, 0.0) else (pb, pa)
+                war_losers.add(l)
+                wars.append(f"{w} beats {l} ({diff:.2f}°)")
+    return {
+        'retro': sorted(retro), 'combust': combust,
+        'war_losers': sorted(war_losers), 'wars': wars,
+        'lagna_gandanta': is_gandanta(lons['Lagna']) if 'Lagna' in lons else False,
+        'moon_gandanta': is_gandanta(lons['Moon']) if 'Moon' in lons else False,
+    }
+
+
+def _interp_lon(a: float, b: float, frac: float) -> float:
+    d = (b - a) % 360.0
+    if d > 180.0: d -= 360.0
+    return (a + d * frac) % 360.0
+
+
 class SwissEphBackend:
     def __init__(self, lat: float, lon: float, tz_offset_hours: float, ayanamsa: str = 'TRUE_PUSHYA',
                  ephe_path: Optional[str] = None):
         if not HAS_SWISSEPH:
-            raise RuntimeError(
-                "pyswisseph is not installed. Install it via `pip install pyswisseph` "
-                "or run in zero-dependency mode with `--jhora-tsv <file>`."
-            )
+            raise RuntimeError("pyswisseph is not installed.")
         self.lat, self.lon, self.tz_off = lat, lon, tz_offset_hours
         self.ayanamsa_name = ayanamsa.upper()
-
-        # Locate Swiss Ephemeris data files (SE_EPHE_PATH or local ./ephe folder)
-        cand_paths = [
-            ephe_path,
-            os.environ.get('SE_EPHE_PATH'),
-            os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ephe'),
-            os.path.abspath('ephe'),
-        ]
-        resolved_ephe = next((p for p in cand_paths if p and os.path.isdir(p)), None)
-        if resolved_ephe:
-            swe.set_ephe_path(resolved_ephe)
-
-        has_se1 = bool(
-            resolved_ephe
-            and os.path.isfile(os.path.join(resolved_ephe, 'sepl_18.se1'))
-            and os.path.isfile(os.path.join(resolved_ephe, 'semo_18.se1'))
-        )
-        has_stars = bool(resolved_ephe and os.path.isfile(os.path.join(resolved_ephe, 'sefstars.txt')))
+        cand_paths = [ephe_path, os.environ.get('SE_EPHE_PATH'),
+                      os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ephe'), os.path.abspath('ephe')]
+        resolved = next((p for p in cand_paths if p and os.path.isdir(p)), None)
+        if resolved: swe.set_ephe_path(resolved)
+        has_se1 = bool(resolved and os.path.isfile(os.path.join(resolved, 'sepl_18.se1')) and os.path.isfile(os.path.join(resolved, 'semo_18.se1')))
+        has_stars = bool(resolved and os.path.isfile(os.path.join(resolved, 'sefstars.txt')))
         self.ephe_flag = swe.FLG_SWIEPH if has_se1 else swe.FLG_MOSEPH
-
-        sidm_map = {
-            'TRUE_PUSHYA': getattr(swe, 'SIDM_TRUE_PUSHYA', 29),
-            'LAHIRI': swe.SIDM_LAHIRI, 'RAMAN': swe.SIDM_RAMAN, 'KP': swe.SIDM_KRISHNAMURTI,
-        }
+        sidm_map = {'TRUE_PUSHYA': getattr(swe, 'SIDM_TRUE_PUSHYA', 29), 'LAHIRI': swe.SIDM_LAHIRI, 'RAMAN': swe.SIDM_RAMAN, 'KP': swe.SIDM_KRISHNAMURTI}
         if self.ayanamsa_name not in sidm_map:
-            raise ValueError(f"Unsupported ayanamsa '{ayanamsa}'. Use one of {list(sidm_map.keys())}")
+            raise ValueError(f"Unsupported ayanamsa '{ayanamsa}'")
         if self.ayanamsa_name == 'TRUE_PUSHYA' and not has_stars:
-            # SIDM_TRUE_PUSHYA needs sefstars.txt; fall back to Lahiri if missing rather than crashing
-            print("WARNING: sefstars.txt not found in ephe path; falling back from TRUE_PUSHYA to LAHIRI.")
+            print("WARNING: sefstars.txt not found; falling back from TRUE_PUSHYA to LAHIRI.")
             self.ayanamsa_name = 'LAHIRI'
         swe.set_sid_mode(sidm_map[self.ayanamsa_name], 0, 0)
-        self.flags = self.ephe_flag | swe.FLG_SIDEREAL
+        self.flags = self.ephe_flag | swe.FLG_SIDEREAL | swe.FLG_SPEED
+        self.house_flags = self.ephe_flag | swe.FLG_SIDEREAL
 
     def local_dt_to_jd(self, d: dt.date, minutes_from_midnight: float) -> float:
         return swe.julday(d.year, d.month, d.day, (minutes_from_midnight / 60.0) - self.tz_off)
@@ -349,29 +414,31 @@ class SwissEphBackend:
     def _planet_lon(self, jd: float, body: int) -> float:
         return swe.calc_ut(jd, body, self.flags)[0][0] % 360.0
 
-    def get_longitudes_at_jd(self, jd: float) -> Dict[str, float]:
-        _, ascmc = swe.houses_ex(jd, self.lat, self.lon, b'P', self.flags)
-        rahu = self._planet_lon(jd, swe.TRUE_NODE)
-        return {
-            'Lagna': ascmc[0] % 360.0,
-            'Sun': self._planet_lon(jd, swe.SUN), 'Moon': self._planet_lon(jd, swe.MOON),
-            'Mars': self._planet_lon(jd, swe.MARS), 'Mercury': self._planet_lon(jd, swe.MERCURY),
-            'Jupiter': self._planet_lon(jd, swe.JUPITER), 'Venus': self._planet_lon(jd, swe.VENUS),
-            'Saturn': self._planet_lon(jd, swe.SATURN), 'Rahu': rahu, 'Ketu': (rahu + 180.0) % 360.0,
-        }
+    def get_asc_lon(self, jd: float) -> float:
+        _, ascmc = swe.houses_ex(jd, self.lat, self.lon, b'P', self.house_flags)
+        return ascmc[0] % 360.0
 
     def get_asc_rashi(self, jd: float) -> int:
-        _, ascmc = swe.houses_ex(jd, self.lat, self.lon, b'P', self.flags)
-        return int((ascmc[0] % 360.0) // 30.0) + 1
+        return int(self.get_asc_lon(jd) // 30.0) + 1
+
+    def get_ephem_state_at_jd(self, jd: float) -> dict:
+        lons: Dict[str, float] = {'Lagna': self.get_asc_lon(jd)}
+        speeds: Dict[str, float] = {}
+        lats: Dict[str, float] = {}
+        for name, body in [('Sun', swe.SUN), ('Moon', swe.MOON), ('Mars', swe.MARS), ('Mercury', swe.MERCURY),
+                           ('Jupiter', swe.JUPITER), ('Venus', swe.VENUS), ('Saturn', swe.SATURN), ('Rahu', swe.TRUE_NODE)]:
+            vals = swe.calc_ut(jd, body, self.flags)[0]
+            lons[name], lats[name], speeds[name] = vals[0] % 360.0, vals[1], vals[3]
+        lons['Ketu'] = (lons['Rahu'] + 180.0) % 360.0
+        speeds['Ketu'], lats['Ketu'] = speeds['Rahu'], -lats['Rahu']
+        return {'lons': lons, 'speeds': speeds, 'lats': lats, 'cond': compute_planetary_conditions(lons, speeds, lats)}
 
     def get_sunrise_sunset(self, d: dt.date, base_date: dt.date) -> Tuple[float, float]:
         jd_start = self.local_dt_to_jd(d, 0.0)
         geopos = (self.lon, self.lat, 0.0)
-        rsmi_r = swe.CALC_RISE | swe.BIT_DISC_CENTER | swe.BIT_NO_REFRACTION
-        rsmi_s = swe.CALC_SET | swe.BIT_DISC_CENTER | swe.BIT_NO_REFRACTION
-        _, tret_r = swe.rise_trans(jd_start, swe.SUN, rsmi_r, geopos, 0.0, 0.0, self.ephe_flag)
-        _, tret_s = swe.rise_trans(tret_r[0], swe.SUN, rsmi_s, geopos, 0.0, 0.0, self.ephe_flag)
-        return self.jd_to_abs_min(tret_r[0], base_date), self.jd_to_abs_min(tret_s[0], base_date)
+        _, tr = swe.rise_trans(jd_start, swe.SUN, swe.CALC_RISE | swe.BIT_DISC_CENTER | swe.BIT_NO_REFRACTION, geopos, 0.0, 0.0, self.ephe_flag)
+        _, ts = swe.rise_trans(tr[0], swe.SUN, swe.CALC_SET | swe.BIT_DISC_CENTER | swe.BIT_NO_REFRACTION, geopos, 0.0, 0.0, self.ephe_flag)
+        return self.jd_to_abs_min(tr[0], base_date), self.jd_to_abs_min(ts[0], base_date)
 
     def _tithi_val(self, jd: float) -> int:
         return int(((self._planet_lon(jd, swe.MOON) - self._planet_lon(jd, swe.SUN)) % 360.0) // 12.0) + 1
@@ -390,10 +457,8 @@ class SwissEphBackend:
         return int(self._planet_lon(jd, swe.MOON) // 30.0) + 1
 
     def _find_segments(self, fn, start_abs: float, end_abs: float, base_date: dt.date, step_min: float = 15.0) -> List[Tuple]:
-        segs = []
-        t = start_abs
+        segs, t, seg_start = [], start_abs, start_abs
         cur_val = fn(self.abs_min_to_jd(t, base_date))
-        seg_start = start_abs
         while t < end_abs:
             nxt = min(t + step_min, end_abs)
             nxt_val = fn(self.abs_min_to_jd(nxt, base_date))
@@ -409,6 +474,22 @@ class SwissEphBackend:
         segs.append((cur_val, seg_start, end_abs))
         return segs
 
+    def _build_asc_interp(self, sr: float, next_sr: float, base_date: dt.date, step_min: float = 2.0):
+        times, lons = [], []
+        t = sr
+        while t < next_sr:
+            times.append(t); lons.append(self.get_asc_lon(self.abs_min_to_jd(t, base_date)))
+            t += step_min
+        times.append(next_sr); lons.append(self.get_asc_lon(self.abs_min_to_jd(next_sr, base_date)))
+
+        def asc_at(abs_m: float) -> float:
+            if abs_m <= times[0]: return lons[0]
+            if abs_m >= times[-1]: return lons[-1]
+            idx = int((abs_m - times[0]) // step_min)
+            if idx >= len(times) - 1: return lons[-1]
+            return _interp_lon(lons[idx], lons[idx + 1], (abs_m - times[idx]) / max(1e-6, times[idx + 1] - times[idx]))
+        return asc_at
+
     def build_range(self, start_date: dt.date, end_date: dt.date) -> dict:
         n_days = (end_date - start_date).days + 1
         pad_start, pad_end = -1.5 * 1440.0, (n_days + 1.5) * 1440.0
@@ -416,11 +497,8 @@ class SwissEphBackend:
         karana_segs = self._find_segments(self._karana_val, pad_start, pad_end, start_date, 30.0)
         nak_segs = self._find_segments(self._nak_val, pad_start, pad_end, start_date, 60.0)
         moon_segs = self._find_segments(self._moon_rashi_val, pad_start, pad_end, start_date, 60.0)
-
-        all_varjyas = []
-        for nnum, ns, ne in nak_segs:
-            vs = ns + (ne - ns) * (VARJYA_START_GHATIS[nnum] / 60.0)
-            all_varjyas.append((vs, vs + (ne - ns) * (4.0 / 60.0)))
+        all_varjyas = [(ns + (ne - ns) * (VARJYA_START_GHATIS[nn] / 60.0),
+                        ns + (ne - ns) * ((VARJYA_START_GHATIS[nn] + 4.0) / 60.0)) for nn, ns, ne in nak_segs]
 
         days_meta = []
         for i in range(n_days):
@@ -434,34 +512,42 @@ class SwissEphBackend:
             gulika = (sr + (GULIKA_SLICE[day_name] - 1) * d8, sr + GULIKA_SLICE[day_name] * d8)
             durs = [(sr + (k - 1) * d15, sr + k * d15) for k in DURMUHURTA_SLICES[day_name]]
             varjyas = [(vs, ve) for vs, ve in all_varjyas if ve > sr and vs < next_sr]
+            asc_fn = self._build_asc_interp(sr, next_sr, start_date, step_min=2.0)
             lagna_segs = self._find_segments(self.get_asc_rashi, sr, next_sr, start_date, 10.0)
             yoga_sr = self._yoga_val(self.abs_min_to_jd(sr + 0.5, start_date))
             t_sr_item = lookup_seg_full(tithi_segs, sr + 0.5)
             n_sr_item = lookup_seg_full(nak_segs, sr + 0.5)
+            p_cache: Dict[int, dict] = {}
 
-            def make_lon_fn(sd=start_date):
-                def _fn(abs_m: float, mr: int) -> Tuple[Dict[str, int], Optional[Dict[str, float]]]:
-                    lons = self.get_longitudes_at_jd(self.abs_min_to_jd(abs_m, sd))
-                    pmap = {p: int(v // 30.0) + 1 for p, v in lons.items() if p != 'Lagna'}
-                    return pmap, lons
+            def make_state_fn(sd=start_date, afn=asc_fn, cache=p_cache):
+                def _fn(abs_m: float, mr: int) -> Tuple[Dict[str, int], Dict[str, float], dict]:
+                    bucket = int(round(abs_m / 15.0))
+                    if bucket not in cache:
+                        cache[bucket] = self.get_ephem_state_at_jd(self.abs_min_to_jd(bucket * 15.0, sd))
+                    st = cache[bucket]
+                    lons = dict(st['lons'])
+                    lons['Lagna'] = afn(abs_m)
+                    lons['Moon'] = (st['lons']['Moon'] + st['speeds'].get('Moon', 13.176) * ((abs_m - bucket * 15.0) / 1440.0)) % 360.0
+                    pmap = {p: int(lons[p] // 30.0) + 1 for p in PLANETS_9}
+                    cond = dict(st['cond'])
+                    cond['lagna_gandanta'] = is_gandanta(lons['Lagna'])
+                    cond['moon_gandanta'] = is_gandanta(lons['Moon'])
+                    return pmap, lons, cond
                 return _fn
 
             days_meta.append({
                 'day_idx': i, 'date': d, 'date_iso': d.isoformat(), 'day_name': day_name,
-                'sr': sr, 'ss': ss, 'next_sr': next_sr,
-                'rahu': rahu, 'yama': yama, 'gulika': gulika, 'durs': durs, 'varjyas': varjyas,
-                'lagna_segs': lagna_segs, 'yoga': yoga_sr,
-                'tithi_sr': t_sr_item[0], 'tithi_sr_end': t_sr_item[2],
-                'nak_sr': n_sr_item[0], 'nak_sr_end': n_sr_item[2],
-                'planets_fn': make_lon_fn(),
+                'sr': sr, 'ss': ss, 'next_sr': next_sr, 'rahu': rahu, 'yama': yama, 'gulika': gulika,
+                'durs': durs, 'varjyas': varjyas, 'lagna_segs': lagna_segs, 'asc_fn': asc_fn, 'yoga': yoga_sr,
+                'tithi_sr': t_sr_item[0], 'tithi_sr_end': t_sr_item[2], 'nak_sr': n_sr_item[0], 'nak_sr_end': n_sr_item[2],
+                'state_fn': make_state_fn(),
             })
 
         return {
             'start_date': start_date, 'end_date': end_date,
-            'tithi_segs': tithi_segs, 'karana_segs': karana_segs,
-            'nak_segs': nak_segs, 'moon_segs': moon_segs,
+            'tithi_segs': tithi_segs, 'karana_segs': karana_segs, 'nak_segs': nak_segs, 'moon_segs': moon_segs,
             'days': days_meta, 'has_exact_planets': True,
-            'backend_label': f"Swiss Ephemeris ({self.ayanamsa_name}) · Full 9-Planet V5",
+            'backend_label': f"Swiss Ephemeris ({self.ayanamsa_name}) · PVR V6 (8-Chart Sniper)",
         }
 
 
@@ -472,191 +558,116 @@ class JHoraTSVBackend:
     @staticmethod
     def _parse_row_date(r: dict) -> dt.date:
         g = (r.get('Gregorian Date') or '').strip()
-        m_dmy = re.match(r'^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$', g)
-        if m_dmy:
-            return dt.date(int(m_dmy.group(3)), int(m_dmy.group(2)), int(m_dmy.group(1)))
-        m_ymd = re.match(r'^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$', g)
-        if m_ymd:
-            return dt.date(int(m_ymd.group(1)), int(m_ymd.group(2)), int(m_ymd.group(3)))
-        m_map = {
-            'January': 1, 'February': 2, 'March': 3, 'April': 4, 'May': 5, 'June': 6,
-            'July': 7, 'August': 8, 'September': 9, 'October': 10, 'November': 11, 'December': 12
-        }
-        y = int(r['Year'].strip())
-        m = m_map[r['Month'].strip()]
-        day_str = (r.get('FullDate') or g.split()[0]).strip()
-        d = int(re.match(r'^(\d{1,2})', day_str).group(1))
-        return dt.date(y, m, d)
+        m1 = re.match(r'^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$', g)
+        if m1: return dt.date(int(m1.group(3)), int(m1.group(2)), int(m1.group(1)))
+        m2 = re.match(r'^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$', g)
+        if m2: return dt.date(int(m2.group(1)), int(m2.group(2)), int(m2.group(3)))
+        mm = {'January': 1, 'February': 2, 'March': 3, 'April': 4, 'May': 5, 'June': 6,
+              'July': 7, 'August': 8, 'September': 9, 'October': 10, 'November': 11, 'December': 12}
+        return dt.date(int(r['Year'].strip()), mm[r['Month'].strip()], int(re.match(r'^(\d{1,2})', (r.get('FullDate') or g.split()[0]).strip()).group(1)))
 
     def build_range(self) -> dict:
         with open(self.tsv_path, 'r', encoding='utf-8') as f:
             rows = list(csv.DictReader(f, delimiter='\t'))
-        if not rows:
-            raise ValueError(f"No rows found in JHora TSV: {self.tsv_path}")
-
-        start_date = self._parse_row_date(rows[0])
-        end_date = self._parse_row_date(rows[-1])
-
+        start_date, end_date = self._parse_row_date(rows[0]), self._parse_row_date(rows[-1])
         tithi_events, seen = [], set()
         for i, r in enumerate(rows):
-            tnum = TITHI_IDX[(r['Paksha'], r['Tithi'])]
-            sr = i * 1440 + parse_hm(r['Sunrise'])
-            te = parse_hm(r['TithiEndTime'])
-            same_next = (
-                i + 1 < len(rows) and rows[i + 1]['Paksha'] == r['Paksha']
-                and rows[i + 1]['Tithi'] == r['Tithi'] and rows[i + 1]['TithiEndTime'] == r['TithiEndTime']
-            )
-            end_abs = (i + 1) * 1440 + te if same_next else (i * 1440 + te + (1440 if i * 1440 + te < sr else 0))
-            if (tnum, end_abs) not in seen:
-                seen.add((tnum, end_abs)); tithi_events.append((tnum, end_abs))
-
+            tnum = TITHI_IDX[(r['Paksha'], r['Tithi'])]; sr = i * 1440 + parse_hm(r['Sunrise']); te = parse_hm(r['TithiEndTime'])
+            sn = i + 1 < len(rows) and rows[i + 1]['Paksha'] == r['Paksha'] and rows[i + 1]['Tithi'] == r['Tithi'] and rows[i + 1]['TithiEndTime'] == r['TithiEndTime']
+            ea = (i + 1) * 1440 + te if sn else (i * 1440 + te + (1440 if i * 1440 + te < sr else 0))
+            if (tnum, ea) not in seen: seen.add((tnum, ea)); tithi_events.append((tnum, ea))
         tithi_segs = [(tithi_events[0][0], tithi_events[0][1] - 24.5 * 60, tithi_events[0][1])]
         for idx in range(1, len(tithi_events)):
-            tnum, end_abs = tithi_events[idx]
-            prev_t, ps, pe = tithi_segs[-1]
-            if (tnum - prev_t) % 30 == 1:
-                tithi_segs.append((tnum, pe, end_abs))
+            tnum, ea = tithi_events[idx]; pt, ps, pe = tithi_segs[-1]
+            if (tnum - pt) % 30 == 1: tithi_segs.append((tnum, pe, ea))
             else:
-                dp = pe - ps
-                dn = (tithi_events[idx + 1][1] - end_abs) if idx + 1 < len(tithi_events) else dp
-                mid = pe + (end_abs - pe) * ((2 * dp + dn) / (3 * dp + 3 * dn))
-                tithi_segs.append(((prev_t % 30) + 1, pe, mid))
-                tithi_segs.append((tnum, mid, end_abs))
+                dp = pe - ps; dn = (tithi_events[idx + 1][1] - ea) if idx + 1 < len(tithi_events) else dp
+                mid = pe + (ea - pe) * ((2 * dp + dn) / (3 * dp + 3 * dn))
+                tithi_segs.append(((pt % 30) + 1, pe, mid)); tithi_segs.append((tnum, mid, ea))
         tithi_segs.append(((tithi_segs[-1][0] % 30) + 1, tithi_segs[-1][2], tithi_segs[-1][2] + 26.2 * 60))
-
         karana_segs = []
         for tnum, s, e in tithi_segs:
             mid = (s + e) / 2.0
-            karana_segs.append((get_karana_name(tnum, 0), s, mid))
-            karana_segs.append((get_karana_name(tnum, 1), mid, e))
-
+            karana_segs.extend([(get_karana_name(tnum, 0), s, mid), (get_karana_name(tnum, 1), mid, e)])
         nak_events, seen = [], set()
         for i, r in enumerate(rows):
-            nnum = NAK_IDX[r['Nakshatra']]
-            sr = i * 1440 + parse_hm(r['Sunrise'])
-            ne = parse_hm(r['NakshatraEndTime'])
-            same_next = (
-                i + 1 < len(rows) and rows[i + 1]['Nakshatra'] == r['Nakshatra']
-                and rows[i + 1]['NakshatraEndTime'] == r['NakshatraEndTime']
-            )
-            end_abs = (i + 1) * 1440 + ne if same_next else (i * 1440 + ne + (1440 if i * 1440 + ne < sr else 0))
-            if (nnum, end_abs) not in seen:
-                seen.add((nnum, end_abs)); nak_events.append((nnum, end_abs))
-
+            nnum = NAK_IDX[r['Nakshatra']]; sr = i * 1440 + parse_hm(r['Sunrise']); ne = parse_hm(r['NakshatraEndTime'])
+            sn = i + 1 < len(rows) and rows[i + 1]['Nakshatra'] == r['Nakshatra'] and rows[i + 1]['NakshatraEndTime'] == r['NakshatraEndTime']
+            ea = (i + 1) * 1440 + ne if sn else (i * 1440 + ne + (1440 if i * 1440 + ne < sr else 0))
+            if (nnum, ea) not in seen: seen.add((nnum, ea)); nak_events.append((nnum, ea))
         nak_segs = [(nak_events[0][0], nak_events[0][1] - 25.2 * 60, nak_events[0][1])]
         for idx in range(1, len(nak_events)):
-            nnum, end_abs = nak_events[idx]
-            prev_n, ps, pe = nak_segs[-1]
-            if (nnum - prev_n) % 27 == 1:
-                nak_segs.append((nnum, pe, end_abs))
+            nnum, ea = nak_events[idx]; pn, ps, pe = nak_segs[-1]
+            if (nnum - pn) % 27 == 1: nak_segs.append((nnum, pe, ea))
             else:
-                dp = pe - ps
-                dn = (nak_events[idx + 1][1] - end_abs) if idx + 1 < len(nak_events) else dp
-                mid = pe + (end_abs - pe) * ((2 * dp + dn) / (3 * dp + 3 * dn))
-                nak_segs.append(((prev_n % 27) + 1, pe, mid))
-                nak_segs.append((nnum, mid, end_abs))
+                dp = pe - ps; dn = (nak_events[idx + 1][1] - ea) if idx + 1 < len(nak_events) else dp
+                mid = pe + (ea - pe) * ((2 * dp + dn) / (3 * dp + 3 * dn))
+                nak_segs.append(((pn % 27) + 1, pe, mid)); nak_segs.append((nnum, mid, ea))
         nak_segs.append(((nak_segs[-1][0] % 27) + 1, nak_segs[-1][2], nak_segs[-1][2] + 26.8 * 60))
-
         moon_raw = []
         for nnum, s, e in nak_segs:
-            ps, pe = (nnum - 1) * 4, nnum * 4
-            rs, re_ = ps // 9 + 1, (pe - 1) // 9 + 1
+            ps, pe = (nnum - 1) * 4, nnum * 4; rs, re_ = ps // 9 + 1, (pe - 1) // 9 + 1
             if rs == re_: moon_raw.append((rs, s, e))
             else:
                 tc = s + (e - s) * ((rs * 9 - ps) / 4.0)
-                moon_raw.append((rs, s, tc)); moon_raw.append((re_, tc, e))
+                moon_raw.extend([(rs, s, tc), (re_, tc, e)])
         moon_segs = []
         for rn, s, e in moon_raw:
             if moon_segs and moon_segs[-1][0] == rn: moon_segs[-1] = (rn, moon_segs[-1][1], e)
             else: moon_segs.append((rn, s, e))
-
-        def get_varjyas(i: int) -> List[Tuple[float, float]]:
-            r = rows[i]
-            sr = parse_hm(r['Sunrise'])
-            out = []
-            prev_p = {(rows[i - 1][f'Varjya{k}Start'], rows[i - 1][f'Varjya{k}End']) for k in ('1', '2') if i > 0 and rows[i - 1][f'Varjya{k}Start']}
-            next_p = {(rows[i + 1][f'Varjya{k}Start'], rows[i + 1][f'Varjya{k}End']) for k in ('1', '2') if i + 1 < len(rows) and rows[i + 1][f'Varjya{k}Start']}
-            for k in ('1', '2'):
-                vs_s, ve_s = r[f'Varjya{k}Start'].strip(), r[f'Varjya{k}End'].strip()
-                if not vs_s: continue
-                vs, ve = parse_hm(vs_s), parse_hm(ve_s)
-                if ve < vs: ve += 1440
-                if vs < sr:
-                    if ve <= sr: out.append((i * 1440 + vs + 1440, i * 1440 + ve + 1440))
-                    elif (vs_s, ve_s) in prev_p: out.append((i * 1440 + vs, i * 1440 + ve))
-                    elif (vs_s, ve_s) in next_p: out.append((i * 1440 + vs + 1440, i * 1440 + ve + 1440))
-                    else: out.append((i * 1440 + vs, i * 1440 + ve))
-                else:
-                    out.append((i * 1440 + vs, i * 1440 + ve))
-            return out
-
         days_meta = []
         for i, r in enumerate(rows):
-            d = self._parse_row_date(r)
-            sr = i * 1440 + parse_hm(r['Sunrise'])
-            ss = i * 1440 + parse_hm(r['Sunset'])
+            d = self._parse_row_date(r); sr = i * 1440 + parse_hm(r['Sunrise']); ss = i * 1440 + parse_hm(r['Sunset'])
             next_sr = (i + 1) * 1440 + (parse_hm(rows[i + 1]['Sunrise']) if i + 1 < len(rows) else parse_hm(r['Sunrise']))
-            day_name = r['Day'].strip()
-            rs, re_ = map(parse_hm, r['RahuKala'].split('-'))
-            d8 = (ss - sr) / 8.0
-            rahu = (i * 1440 + rs, i * 1440 + re_)
-            yama = (sr + (YAMA_SLICE[day_name] - 1) * d8, sr + YAMA_SLICE[day_name] * d8)
+            day_name = r['Day'].strip(); rs, re_ = map(parse_hm, r['RahuKala'].split('-')); d8 = (ss - sr) / 8.0
+            rahu = (i * 1440 + rs, i * 1440 + re_); yama = (sr + (YAMA_SLICE[day_name] - 1) * d8, sr + YAMA_SLICE[day_name] * d8)
             gulika = (sr + (GULIKA_SLICE[day_name] - 1) * d8, sr + GULIKA_SLICE[day_name] * d8)
-            durs = []
+            durs = [(i * 1440 + parse_hm(r[f'DurMuhurta{k}Start']), i * 1440 + parse_hm(r[f'DurMuhurta{k}End'])) for k in ('1', '2') if parse_hm(r[f'DurMuhurta{k}Start']) is not None]
+            varjyas = []
             for k in ('1', '2'):
-                ds, de = parse_hm(r[f'DurMuhurta{k}Start']), parse_hm(r[f'DurMuhurta{k}End'])
-                if ds is not None: durs.append((i * 1440 + ds, i * 1440 + de))
-            varjyas = get_varjyas(i)
-
-            lagna_segs = []
-            cur_t = sr
+                if r[f'Varjya{k}Start'].strip():
+                    vs, ve = parse_hm(r[f'Varjya{k}Start']), parse_hm(r[f'Varjya{k}End'])
+                    if ve < vs: ve += 1440
+                    off_v = 1440 if vs < parse_hm(r['Sunrise']) else 0
+                    varjyas.append((i * 1440 + vs + off_v, i * 1440 + ve + off_v))
+            lagna_segs, cur_t = [], sr
             for k in range(1, 13):
-                end_abs = i * 1440 + parse_hm(r[f'L{k}'])
-                while end_abs <= cur_t: end_abs += 1440
-                lagna_segs.append((RASHI_NUM_FROM_LONG[r[f'R{k}']], cur_t, min(end_abs, next_sr)))
-                cur_t = end_abs
+                ea = i * 1440 + parse_hm(r[f'L{k}'])
+                while ea <= cur_t: ea += 1440
+                lagna_segs.append((RASHI_NUM_FROM_LONG[r[f'R{k}']], cur_t, min(ea, next_sr))); cur_t = ea
                 if cur_t >= next_sr: break
-            if cur_t < next_sr:
-                lagna_segs.append(((RASHI_NUM_FROM_LONG[r['R12']] % 12) + 1, cur_t, next_sr))
+            if cur_t < next_sr: lagna_segs.append(((RASHI_NUM_FROM_LONG[r['R12']] % 12) + 1, cur_t, next_sr))
+            nn_map = {'Sun': 'Sun', 'Moon': 'Moon', 'Mars': 'Mars', 'Merc': 'Mercury', 'Jup': 'Jupiter', 'Ven': 'Venus', 'Sat': 'Saturn', 'Rah': 'Rahu', 'Ket': 'Ketu'}
+            base_pm = {nn_map[tok]: idx_r for idx_r, col in enumerate(RASHI_COLS, 1) for tok in [x.strip() for x in r[col].split(',') if x.strip()] if tok in nn_map}
 
-            nn = {'Sun': 'Sun', 'Moon': 'Moon', 'Mars': 'Mars', 'Merc': 'Mercury', 'Jup': 'Jupiter', 'Ven': 'Venus', 'Sat': 'Saturn', 'Rah': 'Rahu', 'Ket': 'Ketu'}
-            base_pm = {}
-            for idx_r, col in enumerate(RASHI_COLS, 1):
-                val = r[col].strip()
-                if val:
-                    for tok in [x.strip() for x in val.split(',')]:
-                        if tok in nn: base_pm[nn[tok]] = idx_r
-
-            def make_planets_fn(bpm=base_pm, lsegs=lagna_segs, nsegs=nak_segs):
-                def _fn(abs_m: float, mr: int) -> Tuple[Dict[str, int], Optional[Dict[str, float]]]:
-                    pm = dict(bpm); pm['Moon'] = mr
+            def make_asc_fn(lsegs=lagna_segs):
+                def _afn(abs_m: float) -> float:
                     lr, ls, le = lookup_seg_full(lsegs, abs_m)
-                    l_frac = max(0.0, min(0.999, (abs_m - ls) / max(1.0, le - ls)))
-                    lag_lon = (lr - 1) * 30.0 + l_frac * 30.0
+                    return ((lr - 1) * 30.0 + max(0.0, min(0.999, (abs_m - ls) / max(1.0, le - ls))) * 30.0) % 360.0
+                return _afn
+            asc_fn = make_asc_fn()
+
+            def make_state_fn(bpm=base_pm, afn=asc_fn, nsegs=nak_segs):
+                def _fn(abs_m: float, mr: int):
+                    pm = dict(bpm); pm['Moon'] = mr; lag_lon = afn(abs_m)
                     nnum, ns, ne = lookup_seg_full(nsegs, abs_m)
-                    n_frac = max(0.0, min(0.999, (abs_m - ns) / max(1.0, ne - ns)))
-                    moon_lon = ((nnum - 1) + n_frac) * (360.0 / 27.0)
-                    return pm, {'Lagna': lag_lon % 360.0, 'Moon': moon_lon % 360.0}
+                    moon_lon = (((nnum - 1) + max(0.0, min(0.999, (abs_m - ns) / max(1.0, ne - ns)))) * (360.0 / 27.0)) % 360.0
+                    return pm, {'Lagna': lag_lon, 'Moon': moon_lon}, {'retro': [], 'combust': {}, 'war_losers': [], 'wars': [], 'lagna_gandanta': is_gandanta(lag_lon), 'moon_gandanta': is_gandanta(moon_lon)}
                 return _fn
 
-            t_sr_item = lookup_seg_full(tithi_segs, sr + 0.5)
-            n_sr_item = lookup_seg_full(nak_segs, sr + 0.5)
+            t_sr_item, n_sr_item = lookup_seg_full(tithi_segs, sr + 0.5), lookup_seg_full(nak_segs, sr + 0.5)
             days_meta.append({
                 'day_idx': i, 'date': d, 'date_iso': d.isoformat(), 'day_name': day_name,
-                'sr': sr, 'ss': ss, 'next_sr': next_sr,
-                'rahu': rahu, 'yama': yama, 'gulika': gulika, 'durs': durs, 'varjyas': varjyas,
-                'lagna_segs': lagna_segs, 'yoga': r['Yoga'].strip(),
-                'tithi_sr': t_sr_item[0], 'tithi_sr_end': t_sr_item[2],
-                'nak_sr': n_sr_item[0], 'nak_sr_end': n_sr_item[2],
-                'planets_fn': make_planets_fn(),
+                'sr': sr, 'ss': ss, 'next_sr': next_sr, 'rahu': rahu, 'yama': yama, 'gulika': gulika,
+                'durs': durs, 'varjyas': varjyas, 'lagna_segs': lagna_segs, 'asc_fn': asc_fn, 'yoga': r['Yoga'].strip(),
+                'tithi_sr': t_sr_item[0], 'tithi_sr_end': t_sr_item[2], 'nak_sr': n_sr_item[0], 'nak_sr_end': n_sr_item[2],
+                'state_fn': make_state_fn(),
             })
-
         return {
             'start_date': start_date, 'end_date': end_date,
-            'tithi_segs': tithi_segs, 'karana_segs': karana_segs,
-            'nak_segs': nak_segs, 'moon_segs': moon_segs,
+            'tithi_segs': tithi_segs, 'karana_segs': karana_segs, 'nak_segs': nak_segs, 'moon_segs': moon_segs,
             'days': days_meta, 'has_exact_planets': False,
-            'backend_label': f"JHora TSV ({os.path.basename(self.tsv_path)}) · Lagna+Moon V5",
+            'backend_label': f"JHora TSV ({os.path.basename(self.tsv_path)}) · PVR V6 (Lag+Mo)",
         }
 
 
@@ -673,125 +684,285 @@ class MuhurtaScorerV5:
         self.tithi_pts = {int(k): v for k, v in profile['special_tithi_points'].items()}
         self.tithi_veto = {int(k): v for k, v in profile['special_tithi_vetoes'].items()}
         self.tithi_roles = {int(k): tuple(v) for k, v in profile['special_tithi_roles'].items()}
-        self.varga_methods = profile.get('varga_methods', {'D2': 'UMA_SHAMBHU', 'D4': 'PARASHARA', 'D9': 'PARASHARA', 'D10': '5-8'})
+        self.varga_methods = profile.get('varga_methods', {
+            'D2': 'UMA_SHAMBHU', 'D3': 'SOMANATHA', 'D4': 'PARASHARA',
+            'D7': 'SOMANATHA', 'D9': 'PARASHARA', 'D10': '5-8', 'D16': 'SOMANATHA'
+        })
         self.orb_deg = float(profile.get('sensitive_point_orb_deg', 3.0))
-        self.natal_varga_lagna = {
-            v: RASHI_NUM_FROM_SHORT[profile['vargas_16'][v]['Lagna']]
-            for v in ('D2', 'D4', 'D9', 'D10')
-        }
-        self.sensitive_pts = {
-            k: profile['sensitive_points'][k]['lon']
-            for k in SENSITIVE_LABELS if k in profile.get('sensitive_points', {})
-        }
+        self.natal_varga_lagna = {v: RASHI_NUM_FROM_SHORT[profile['vargas_16'][v]['Lagna']] for v in ACTION_VARGAS}
+        self.sensitive_pts = {k: profile['sensitive_points'][k]['lon'] for k in SENSITIVE_LABELS if k in profile.get('sensitive_points', {})}
 
-    def score_chandra(self, mr: int) -> Tuple[int, str, Optional[str]]:
+    @staticmethod
+    def _dig(planet: str, rashi: int) -> str:
+        if EXALT_SIGN.get(planet) == rashi: return 'exalt'
+        if DEBIL_SIGN.get(planet) == rashi: return 'debil'
+        if rashi in OWN_SIGNS.get(planet, set()): return 'own'
+        return ''
+
+    @staticmethod
+    def _house_map(v_lag: int, pmap: Dict[str, int], cond: dict) -> Dict[str, List[str]]:
+        retro, combust, war = set(cond.get('retro', [])), cond.get('combust', {}), set(cond.get('war_losers', []))
+        occ: Dict[str, List[str]] = {}
+        for pl in PLANETS_9:
+            if pl not in pmap: continue
+            r = pmap[pl]
+            tok = PLANET_ABBR[pl]
+            d = MuhurtaScorerV5._dig(pl, r)
+            if d == 'exalt': tok += '↑'
+            elif d == 'own': tok += '*'
+            elif d == 'debil': tok += '↓'
+            if pl in retro: tok += 'ᴿ'
+            if pl in combust: tok += 'ᶜ'
+            if pl in war: tok += '⚔'
+            occ.setdefault(str(sign_house(r, v_lag)), []).append(tok)
+        return occ
+
+    @staticmethod
+    def _kartari_argala(v_lag: int, pmap: Dict[str, int], tnum: int) -> Tuple[str, bool]:
+        wax = tnum <= 15
+        bens = {'Jupiter', 'Venus', 'Mercury'} | ({'Moon'} if wax else set())
+        mals = {'Sun', 'Mars', 'Saturn', 'Rahu', 'Ketu'} | (set() if wax else {'Moon'})
+        ph = {p: sign_house(r, v_lag) for p, r in pmap.items()}
+        h2b, h12b = any(ph.get(p) == 2 for p in bens), any(ph.get(p) == 12 for p in bens)
+        h2m, h12m = any(ph.get(p) == 2 for p in mals), any(ph.get(p) == 12 for p in mals)
+        kart = 'shubha' if (h2b and h12b and not h2m and not h12m) else ('paapa' if (h2m and h12m and not h2b and not h12b) else '')
+        arg = sum(1 for ah, vh in ((2, 12), (4, 10), (11, 3))
+                  if sum(1 for p in bens if ph.get(p) == ah) > sum(1 for p in ph if ph[p] == vh))
+        return kart, (arg >= 2)
+
+    def score_chandra(self, mr: int) -> Tuple[float, str, Optional[str]]:
         h = ((mr - self.moon_rashi) % 12) + 1
-        if h in (1, 3, 7, 10, 11): return 3, f"H{h} Strong", None
-        if h == 6: return 2, f"H{h} Good", None
-        if h == 8: return 0, "H8 Chandrashtama", "Chandrashtama"
-        if h == 12: return 0, "H12 Vyaya", "Vyaya Chandra"
-        return 0, f"H{h} Neutral", None
+        if h in (1, 3, 7, 10, 11): return 2.0, f"H{h} Strong", None
+        if h == 6: return 1.5, f"H{h} Good", None
+        if h == 8: return 0.0, "H8 Chandrashtama", "Chandrashtama"
+        if h == 12: return 0.0, "H12 Vyaya", "Vyaya Chandra"
+        return 0.5, f"H{h} Neutral", None
 
-    def score_tara(self, nnum: int) -> Tuple[int, str, Optional[str]]:
+    def score_tara(self, nnum: int) -> Tuple[float, str, Optional[str]]:
         t = ((nnum - self.moon_nak) % 9) + 1
         tname = TARA_NAMES[t]
-        if t in (2, 4, 6, 8, 9): return 3, tname, None
+        if t in (2, 4, 6, 8, 9): return 2.0, tname, None
         if t == 1:
-            if nnum == self.moon_nak: return 0, f"Exact Janma ({NAK_LIST[nnum - 1]})", f"Exact {NAK_LIST[nnum - 1]}"
-            return 1, f"{tname} (Mild)", None
-        if t == 3: return 0, "Vipat", "Vipat"
-        if t == 7: return 0, "Naidhana", "Naidhana"
-        return 0, tname, None
+            return (0.0, f"Exact Janma ({NAK_LIST[nnum - 1]})", f"Exact {NAK_LIST[nnum - 1]}") if nnum == self.moon_nak else (1.0, f"{tname} (Mild)", None)
+        if t == 3: return 0.0, "Vipat", "Vipat"
+        if t == 7: return 0.0, "Naidhana", "Naidhana"
+        return 0.5, tname, None
 
-    def audit_muhurta_chart(self, lr: int, pmap: Dict[str, int], karana_name: str, hora_lord: str):
+    def audit_d1_pvr(self, lr: int, pmap: Dict[str, int], cond: dict, kar: str, hora_lord: str,
+                     vara_lord: str, tithi_lord: str, nak_lord: str, tnum: int, dasa_lords: set) -> dict:
         ph = {p: sign_house(r, lr) for p, r in pmap.items()}
+        combust, war = cond.get('combust', {}), set(cond.get('war_losers', []))
         ll, l10, l11 = SIGN_LORD[lr], SIGN_LORD[house_sign(lr, 10)], SIGN_LORD[house_sign(lr, 11)]
         ll_h, l10_h, l11_h = ph[ll], ph[l10], ph[l11]
-        m_pts = 2; hi, ca = [], []
-        if ll_h in (1, 4, 5, 7, 9, 10, 11): m_pts += 1; hi.append(f"LL {ll} in H{ll_h}")
-        elif ll_h in (6, 8, 12): m_pts -= 1; ca.append(f"LL {ll} in H{ll_h}")
+        ll_dig = self._dig(ll, pmap[ll])
+        hi, ca = [], []
 
-        kendra_lords = {SIGN_LORD[house_sign(lr, h)] for h in (1, 4, 7, 10)}
-        kona_lords = {SIGN_LORD[house_sign(lr, h)] for h in (1, 5, 9)}
-        ry = []
-        for kl in kendra_lords:
-            for tl in kona_lords:
-                if kl == tl: continue
-                if pmap[kl] == pmap[tl] or abs(pmap[kl] - pmap[tl]) == 6:
-                    pair = tuple(sorted([kl, tl]))
-                    if pair not in ry: ry.append(pair)
-        if ry: m_pts += 1; hi.append(f"Rajayoga ({'/'.join(ry[0])})")
-        elif l10_h in (1, 4, 5, 7, 9, 10, 11) and l11_h in (1, 2, 4, 5, 7, 9, 10, 11):
-            m_pts += 1; hi.append("10th/11th lords well-placed")
-
-        for rl, pl in [('LL', ll), ('10L', l10)]:
-            if pl in MKS_HOUSE and ph[pl] == MKS_HOUSE[pl]:
-                m_pts -= 1; ca.append(f"{rl} {pl} MKS (H{ph[pl]})")
+        m_pts = 2.0
+        if ll_h in (1, 4, 5, 7, 9, 10, 11): m_pts += 1.0; hi.append(f"LL {ll} H{ll_h}")
+        elif ll_h in (6, 8, 12): m_pts -= 1.0; ca.append(f"LL {ll} H{ll_h}")
+        if ll_dig in ('exalt', 'own'): m_pts += 0.5; hi.append(f"LL {ll} {ll_dig}")
+        elif ll_dig == 'debil': m_pts -= 0.5; ca.append(f"LL {ll} debil")
+        kl_set = {SIGN_LORD[house_sign(lr, h)] for h in (1, 4, 7, 10)}
+        tl_set = {SIGN_LORD[house_sign(lr, h)] for h in (1, 5, 9)}
+        ry = [tuple(sorted([k, t])) for k in kl_set for t in tl_set if k != t and (pmap[k] == pmap[t] or abs(pmap[k] - pmap[t]) == 6)]
+        if ry: m_pts += 1.0; hi.append(f"Rajayoga ({'/'.join(ry[0])})")
+        elif l10_h in (1, 4, 5, 7, 9, 10, 11) and l11_h in (1, 2, 4, 5, 7, 9, 10, 11): m_pts += 0.5; hi.append("10L/11L strong")
+        if ll in MKS_HOUSE and ll_h == MKS_HOUSE[ll]: m_pts -= 1.0; ca.append(f"LL {ll} MKS")
+        if ll in combust: m_pts -= 0.5; ca.append(f"LL {ll} combust")
+        if ll in war: m_pts -= 0.5; ca.append(f"LL {ll} war loss")
+        if l10 in MKS_HOUSE and l10_h == MKS_HOUSE[l10]: m_pts -= 0.5; ca.append(f"10L {l10} MKS")
         h8m = [p for p in NAT_MALEFICS if ph[p] == 8]
-        if len(h8m) >= 2 and ph['Jupiter'] not in (8, 4, 2, 12):
-            m_pts -= 1; ca.append(f"H8 malefics ({','.join(h8m)})")
-        m_pts = max(0, min(4, m_pts))
+        if len(h8m) >= 2 and ph['Jupiter'] not in (8, 4, 2, 12): m_pts -= 1.0; ca.append(f"H8 malefics ({','.join(h8m)})")
+        if cond.get('lagna_gandanta'): m_pts -= 0.5; ca.append("Lagna Gandanta")
+        m_pts = round(max(0.0, min(4.0, m_pts)), 1)
 
-        s_pts = 2 if self.sav[lr] >= 29 else (1 if self.sav[lr] >= 26 else 0)
+        s_pts = 2.0 if self.sav[lr] >= 29 else (1.0 if self.sav[lr] >= 26 else 0.0)
         jb, abh = ph['Jupiter'] in (1, 5, 7, 9), (ph['Sun'] == 10)
-        b_pts = 1 if (jb or abh) else 0
-        if jb: hi.append(f"Jupiter H{ph['Jupiter']}→Lagna")
-        if abh: hi.append("Abhijit Lagna (Sun H10)")
+        kart, arg = self._kartari_argala(lr, pmap, tnum)
+        b_pts = (1.0 if jb else 0.0) + (1.0 if abh else 0.0) + (0.5 if kart == 'shubha' else (-0.5 if kart == 'paapa' else 0.0)) + (0.5 if arg else 0.0)
+        if jb: hi.append(f"♃ Jup H{ph['Jupiter']}→Lag")
+        if abh: hi.append("☀ Abhijit (Sun H10)")
+        if kart == 'shubha': hi.append("Shubha Kartari")
+        elif kart == 'paapa': ca.append("Paapa Kartari")
+        b_pts = round(max(0.0, min(2.0, b_pts)), 1)
 
-        klord = KARANA_LORD[karana_name]
-        k_pts = 1 if (karana_name not in FIXED_OR_VISHTI and (ph.get(klord, 1) not in (6, 8, 12) or klord in self.strong_horas)) else 0
-        if karana_name == 'Vishti': ca.append("Vishti (Bhadra) Karana")
-        elif karana_name in FIXED_OR_VISHTI: ca.append(f"Fixed Karana ({karana_name})")
+        hl_h = ph[hora_lord]
+        hl_ok = hl_h in (1, 2, 4, 5, 7, 9, 10, 11) and hl_h != MKS_HOUSE.get(hora_lord) and hora_lord not in combust and hora_lord not in war
+        h_pts = (1.0 if hora_lord in self.strong_horas else 0.0) + (1.0 if hl_ok else 0.0) + (1.0 if (hora_lord in dasa_lords or hora_lord in self.yogakarakas) else (0.5 if self._dig(hora_lord, pmap[hora_lord]) in ('exalt', 'own') else 0.0))
+        if not hl_ok and hora_lord in combust: ca.append(f"Hora {hora_lord} combust")
+        elif hl_h in (6, 8, 12): ca.append(f"Hora {hora_lord} H{hl_h}")
+        h_pts = round(min(3.0, h_pts), 1)
 
-        h_pts = (1 if hora_lord in self.strong_horas else 0) + (
-            1 if (ph[hora_lord] in (1, 2, 4, 5, 7, 9, 10, 11) and ph[hora_lord] != MKS_HOUSE.get(hora_lord)) else 0
-        )
-        return m_pts + s_pts + b_pts + k_pts + h_pts, m_pts, s_pts, b_pts, k_pts, h_pts, hi, ca, jb, abh, ph
+        def ok(pl: str) -> bool:
+            return ph.get(pl, 1) not in (6, 8, 12) and ph.get(pl, 1) != MKS_HOUSE.get(pl) and pl not in combust and pl not in war
+        pl_pts = (0.5 if ok(tithi_lord) else 0.0) + (0.5 if ok(nak_lord) else 0.0)
+        klord = KARANA_LORD[kar]
+        k_ok = (kar not in FIXED_OR_VISHTI) and (ok(klord) or klord in self.strong_horas)
+        if kar == 'Vishti': ca.append("Vishti (Bhadra)")
+        elif kar in FIXED_OR_VISHTI: ca.append(f"Fixed {kar}")
+        d1_total = round(min(12.0, max(0.0, m_pts + s_pts + b_pts + h_pts + pl_pts)), 1)
+        return {
+            'd1_total': d1_total, 'm_pts': m_pts, 's_pts': s_pts, 'b_pts': b_pts, 'h_pts': h_pts, 'pl_pts': pl_pts,
+            'k_ok': k_ok, 'v_ok': ok(vara_lord), 'hi': hi, 'ca': ca, 'jb': jb, 'abh': abh, 'ph': ph,
+            'houses': self._house_map(lr, pmap, cond),
+        }
 
-    def audit_live_varga(self, varga: str, lons: Dict[str, float], full_planets: bool) -> dict:
+    def audit_live_varga_deep(self, varga: str, lons: Dict[str, float], cond: dict, full_planets: bool,
+                              d1_lr: int, d1_ph: Dict[str, int], tnum: int, kar: str,
+                              panch_lords: Dict[str, str]) -> dict:
+        meta = VARGA_DOMAIN_META[varga]
         v_lag = calc_varga_rashi(lons['Lagna'], varga, self.varga_methods)
         v_ll = SIGN_LORD[v_lag]
         rel_nat = sign_house(v_lag, self.natal_varga_lagna[varga])
-        nat_res = rel_nat in (1, 4, 5, 7, 9, 10, 11)
-        notes = []
+        combust, war = cond.get('combust', {}), set(cond.get('war_losers', []))
+        wax = tnum <= 15
+        bens = {'Jupiter', 'Venus', 'Mercury'} | ({'Moon'} if wax else set())
+        mals = {'Sun', 'Mars', 'Saturn', 'Rahu', 'Ketu'} | (set() if wax else {'Moon'})
+        hi, ca = [], []
 
         if full_planets:
-            v_pmap = {p: calc_varga_rashi(lons[p], varga, self.varga_methods)
-                      for p in ('Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu')}
+            v_pmap = {p: calc_varga_rashi(lons[p], varga, self.varga_methods) for p in PLANETS_9}
             v_ph = {p: sign_house(r, v_lag) for p, r in v_pmap.items()}
-            pts = 2
-            if v_ph[v_ll] in (1, 4, 5, 7, 9, 10, 11): pts += 1; notes.append(f"LL {v_ll} H{v_ph[v_ll]}")
-            elif v_ph[v_ll] in (6, 8, 12): pts -= 1; notes.append(f"LL {v_ll} H{v_ph[v_ll]}!")
+            houses_map = self._house_map(v_lag, v_pmap, cond)
+            pts = 2.0
 
-            karya_map = {
-                'D10': ('Sun', 'Mercury', SIGN_LORD[house_sign(v_lag, 10)]),
-                'D2': ('Jupiter', 'Venus', SIGN_LORD[house_sign(v_lag, 2)]),
-                'D4': ('Mars', 'Venus', SIGN_LORD[house_sign(v_lag, 4)]),
-                'D9': ('Jupiter', 'Venus', SIGN_LORD[house_sign(v_lag, 9)]),
+            vll_h, vll_dig = v_ph[v_ll], self._dig(v_ll, v_pmap[v_ll])
+            if vll_h in (1, 4, 5, 7, 9, 10, 11): pts += 0.8; hi.append(f"LL {v_ll} H{vll_h}")
+            elif vll_h in (6, 8, 12): pts -= 0.8; ca.append(f"LL {v_ll} H{vll_h}")
+            if vll_dig in ('exalt', 'own'): pts += 0.5; hi.append(f"LL {v_ll} {vll_dig}")
+            elif vll_dig == 'debil': pts -= 0.6; ca.append(f"LL {v_ll} debil")
+            if (v_ll in MKS_HOUSE and vll_h == MKS_HOUSE[v_ll]) or v_ll in combust or v_ll in war:
+                pts -= 0.5; ca.append(f"LL {v_ll} afflicted")
+
+            kh_list = meta['karya_houses']
+            k_lords = list(dict.fromkeys(SIGN_LORD[house_sign(v_lag, kh)] for kh in kh_list))
+            kl_good = sum(1 for kl in k_lords if v_ph[kl] in (1, 2, 4, 5, 7, 9, 10, 11) and self._dig(kl, v_pmap[kl]) != 'debil' and kl not in combust)
+            if kl_good == len(k_lords): pts += 0.6; hi.append(f"Karya H{'/H'.join(map(str, kh_list))} strong")
+            elif kl_good == 0: pts -= 0.5; ca.append("Karya lord weak")
+
+            kar_good = sum(1 for kp in meta['karakas'] if v_ph[kp] in (1, 2, 4, 5, 7, 9, 10, 11) and self._dig(kp, v_pmap[kp]) != 'debil' and kp not in combust)
+            if kar_good >= 2: pts += 0.4; hi.append("Karakas strong")
+            elif kar_good == 0: pts -= 0.4
+
+            kh0 = kh_list[0]
+            if any(v_ph[p] == kh0 for p in bens) and not any(v_ph[p] == kh0 for p in mals):
+                pts += 0.3; hi.append(f"Benefic in H{kh0}")
+            elif sum(1 for p in mals if v_ph[p] == kh0) >= 2 and not any(v_ph[p] == kh0 for p in bens):
+                pts -= 0.4; ca.append(f"Malefics in H{kh0}")
+
+            kart, arg = self._kartari_argala(v_lag, v_pmap, tnum)
+            if kart == 'shubha': pts += 0.4; hi.append("Shubha Kartari")
+            elif kart == 'paapa': pts -= 0.5; ca.append("Paapa Kartari")
+            if arg: pts += 0.3; hi.append("Shubha Argala")
+
+            if v_lag == d1_lr: pts += 0.4; hi.append("Vargottama Lagna")
+            elif d1_ph.get(v_ll, 1) in (1, 4, 5, 7, 9, 10, 11): pts += 0.2
+
+            hl = panch_lords['hora']
+            pkeys = list(set(panch_lords[k] for k in meta['panchanga_keys'] if k in panch_lords))
+            pk_good = sum(1 for pl in pkeys if v_ph.get(pl, 1) in (1, 2, 4, 5, 7, 9, 10, 11) and self._dig(pl, v_pmap[pl]) != 'debil' and pl not in combust)
+            if pk_good == len(pkeys): pts += 0.4; hi.append(f"Hora {hl} H{v_ph[hl]} clean")
+            elif v_ph[hl] in (6, 8, 12) or self._dig(hl, v_pmap[hl]) == 'debil': pts -= 0.5; ca.append(f"Hora {hl} weak")
+
+            if v_lag in meta['natal_power_signs']: pts += 0.6; hi.append(f"Natal {varga} Power (H{rel_nat})")
+            elif rel_nat in (1, 4, 5, 7, 9, 10, 11): pts += 0.3; hi.append(f"Natal {varga} H{rel_nat}")
+            if v_lag in meta['natal_caution_signs'] or rel_nat in (6, 8, 12): pts -= 0.6; ca.append(f"Natal Dusthana H{rel_nat}")
+
+            if sum(1 for p in NAT_MALEFICS if v_ph[p] == 8) >= 2 and v_ph['Jupiter'] not in (8, 4, 2, 12):
+                pts -= 0.5; ca.append("H8 malefics")
+
+            t_role = self.tithi_roles[tnum][0]
+            if varga == 'D2':
+                if 'Dhana' in t_role or 'Laabha' in t_role: pts += 0.3; hi.append(t_role)
+                if kar == 'Vishti': pts -= 0.5; ca.append("Vishti")
+            elif varga == 'D4':
+                if d1_lr in FIXED_SIGNS: pts += 0.4; hi.append("Fixed D1")
+                if kar == 'Vishti' or tnum in RIKTA_TITHIS: pts -= 0.5; ca.append("Vishti/Rikta")
+            elif varga == 'D9':
+                if v_ph['Mars'] in (1, 7) or v_ph['Sun'] in (1, 7): pts -= 0.5; ca.append("Mars/Sun H1/H7")
+            elif varga == 'D10':
+                if kar == 'Vishti': pts -= 0.4; ca.append("Vishti")
+            elif varga == 'D16':
+                if hl == 'Mercury' or KARANA_LORD[kar] == 'Mercury': pts -= 0.4; ca.append("Merc caution")
+                if kar == 'Vishti': pts -= 0.4; ca.append("Vishti")
+
+            return {
+                'varga': varga, 'lagna': RASHI_SHORT[v_lag], 'lagna_num': v_lag,
+                'score': round(max(0.0, min(5.0, pts)), 1), 'mode': 'Full',
+                'hi': hi[:4], 'ca': ca[:3], 'houses': houses_map, 'natal_house': rel_nat,
             }
-            if sum(1 for kp in set(karya_map[varga]) if v_ph[kp] in (1, 2, 4, 5, 7, 9, 10, 11)) >= 2:
-                pts += 1; notes.append("Karya strong")
-            if nat_res: pts += 1; notes.append(f"Nat {varga} H{rel_nat}")
-            h8m = [p for p in NAT_MALEFICS if v_ph[p] == 8]
-            if (v_ll in MKS_HOUSE and v_ph[v_ll] == MKS_HOUSE[v_ll]) or (len(h8m) >= 2 and v_ph['Jupiter'] not in (8, 4, 2, 12)):
-                pts -= 1; notes.append("MKS/H8")
-            pts = max(0, min(5, pts))
-            p_abbr = {'Sun': 'Su', 'Moon': 'Mo', 'Mars': 'Ma', 'Mercury': 'Me', 'Jupiter': 'Ju', 'Venus': 'Ve', 'Saturn': 'Sa', 'Rahu': 'Ra', 'Ketu': 'Ke'}
-            h_occ: Dict[int, List[str]] = {}
-            for pl, hn in v_ph.items(): h_occ.setdefault(hn, []).append(p_abbr[pl])
-            mini = " ".join(f"H{h}:{','.join(h_occ[h])}" for h in sorted(h_occ))
-            return {'varga': varga, 'lagna': RASHI_SHORT[v_lag], 'score': pts, 'mode': 'Full', 'notes': notes, 'mini': mini}
 
         v_moon = calc_varga_rashi(lons['Moon'], varga, self.varga_methods)
         mo_h = sign_house(v_moon, v_lag)
-        pts = 1
-        if nat_res: pts += 1; notes.append(f"Nat {varga} H{rel_nat}")
-        if mo_h in (1, 2, 4, 5, 7, 9, 10, 11): pts += 1; notes.append(f"Mo H{mo_h}")
-        if v_ll in self.strong_horas: pts += 1; notes.append(f"LL {v_ll} strong")
-        if v_lag in FIXED_SIGNS or self.sav[v_lag] >= 29: pts += 1
-        pts = max(0, min(5, pts))
-        return {'varga': varga, 'lagna': RASHI_SHORT[v_lag], 'score': pts, 'mode': 'Lag+Mo',
-                'notes': notes, 'mini': f"Lag:{RASHI_SHORT[v_lag]} Mo:H{mo_h}({RASHI_SHORT[v_moon]})"}
+        pts = 1.5
+        if v_lag in meta['natal_power_signs']: pts += 1.0; hi.append(f"Natal {varga} Power (H{rel_nat})")
+        elif rel_nat in (1, 4, 5, 7, 9, 10, 11): pts += 0.6; hi.append(f"Natal {varga} H{rel_nat}")
+        elif rel_nat in (6, 8, 12): pts -= 0.6; ca.append(f"Natal Dusthana H{rel_nat}")
+        if mo_h in (1, 2, 4, 5, 7, 9, 10, 11): pts += 0.8; hi.append(f"Mo H{mo_h}")
+        if v_ll in self.strong_horas: pts += 0.7; hi.append(f"LL {v_ll} strong")
+        if v_lag == d1_lr: pts += 0.5; hi.append("Vargottama")
+        if varga == 'D4' and d1_lr in FIXED_SIGNS: pts += 0.4
+        if kar == 'Vishti' and varga in ('D2', 'D4', 'D10', 'D16'): pts -= 0.5; ca.append("Vishti")
+        return {
+            'varga': varga, 'lagna': RASHI_SHORT[v_lag], 'lagna_num': v_lag,
+            'score': round(max(0.0, min(5.0, pts)), 1), 'mode': 'Lag+Mo',
+            'hi': hi[:3], 'ca': ca[:2], 'houses': {str(mo_h): ['Mo']}, 'natal_house': rel_nat,
+        }
+
+    def scan_sub_hora_varga(self, varga: str, cs: float, ce: float, day_idx: int, asc_fn, state_fn,
+                            mr: int, full_planets: bool, d1_lr: int, d1_ph: Dict[str, int],
+                            tnum: int, kar: str, panch_lords: Dict[str, str]) -> dict:
+        meta = VARGA_DOMAIN_META[varga]
+        buf, min_clean = meta['sandhi_buf'], meta['min_clean']
+        step = 1.0 if varga == 'D16' else 2.0
+        segs, t, seg_s = [], cs, cs
+        cur_v = calc_varga_rashi(asc_fn(t), varga, self.varga_methods)
+        while t < ce:
+            nxt = min(t + step, ce)
+            nxt_v = calc_varga_rashi(asc_fn(nxt), varga, self.varga_methods)
+            if nxt_v != cur_v:
+                lo, hi_t = t, nxt
+                for _ in range(8):
+                    mid = (lo + hi_t) / 2.0
+                    if calc_varga_rashi(asc_fn(mid), varga, self.varga_methods) == cur_v: lo = mid
+                    else: hi_t = mid
+                segs.append((cur_v, seg_s, hi_t))
+                cur_v, seg_s = nxt_v, hi_t
+            t = nxt
+        segs.append((cur_v, seg_s, ce))
+
+        sub_windows = []
+        for idx_s, (_, s0, e0) in enumerate(segs):
+            a = s0 + (buf if idx_s > 0 else 0.0)
+            b = e0 - (buf if idx_s < len(segs) - 1 else 0.0)
+            if b - a < min_clean:
+                if len(segs) == 1 and (e0 - s0) >= 3.0: a, b = s0, e0
+                else: continue
+            _, lons, cond = state_fn((a + b) / 2.0, mr)
+            au = self.audit_live_varga_deep(varga, lons, cond, full_planets, d1_lr, d1_ph, tnum, kar, panch_lords)
+            sub_windows.append({
+                'start_min': round(a - day_idx * 1440.0, 1), 'end_min': round(b - day_idx * 1440.0, 1),
+                'time_str': f"{fmt_hm_local(a, day_idx)}–{fmt_hm_local(b, day_idx)}", 'dur_m': int(round(b - a)),
+                'lagna': au['lagna'], 'lagna_num': au['lagna_num'], 'score': au['score'],
+                'natal_house': au['natal_house'], 'hi': au['hi'], 'ca': au['ca'], 'houses': au['houses'],
+            })
+        if not sub_windows:
+            _, lons, cond = state_fn((cs + ce) / 2.0, mr)
+            au = self.audit_live_varga_deep(varga, lons, cond, full_planets, d1_lr, d1_ph, tnum, kar, panch_lords)
+            sub_windows.append({
+                'start_min': round(cs - day_idx * 1440.0, 1), 'end_min': round(ce - day_idx * 1440.0, 1),
+                'time_str': f"{fmt_hm_local(cs, day_idx)}–{fmt_hm_local(ce, day_idx)}", 'dur_m': int(round(ce - cs)),
+                'lagna': au['lagna'], 'lagna_num': au['lagna_num'], 'score': au['score'],
+                'natal_house': au['natal_house'], 'hi': au['hi'], 'ca': au['ca'], 'houses': au['houses'],
+            })
+        best = max(sub_windows, key=lambda w: (w['score'], w['dur_m']))
+        return {
+            'varga': varga, 'best_score': best['score'], 'best_lagna': best['lagna'],
+            'best_time': best['time_str'], 'best_dur': best['dur_m'],
+            'best_start_min': best['start_min'], 'best_end_min': best['end_min'],
+            'best_hi': best['hi'], 'best_ca': best['ca'], 'best_natal_house': best['natal_house'],
+            'sub_windows': sub_windows[:6],
+        }
 
     def check_sensitive_transits(self, lons: Dict[str, float], full_planets: bool) -> List[dict]:
         alerts = []
@@ -801,143 +972,53 @@ class MuhurtaScorerV5:
             for sp_key, sp_lon in self.sensitive_pts.items():
                 diff = angular_diff(lons[p], sp_lon)
                 if diff <= self.orb_deg:
-                    lbl, theme = SENSITIVE_LABELS[sp_key]
-                    alerts.append({'planet': p, 'target': lbl, 'theme': theme, 'orb': round(diff, 2),
+                    lbl, theme, v_tag = SENSITIVE_LABELS[sp_key]
+                    alerts.append({'planet': p, 'target': lbl, 'theme': theme, 'varga': v_tag, 'orb': round(diff, 2),
                                    'text': f"{p} ☌ {lbl} ({diff:.1f}° · {theme})"})
         alerts.sort(key=lambda x: x['orb'])
         return alerts[:3]
 
-    def compute_intent_scores(self, s: dict, ph: Dict[str, int], v5_map: Dict[str, dict]) -> Dict[str, dict]:
-        lr, tnum, nnum, yoga, kar, hl = s['lr'], s['tnum'], s['nnum'], s['yoga'], s['kar'], s['hora_lord']
-        v3, v4, t_role = s['v3'], s['v4'], s['t_role']
-        is_fixed, is_rikta, is_vishti = lr in FIXED_SIGNS, tnum in RIKTA_TITHIS, kar == 'Vishti'
-        is_fixed_kar = kar in FIXED_OR_VISHTI and not is_vishti
-        d9_s, d10_s, d2_s, d4_s = v5_map['D9']['score'], v5_map['D10']['score'], v5_map['D2']['score'], v5_map['D4']['score']
-        gen_v5 = round((d9_s + d10_s) / 2.0, 1)
-
-        out = {'general': {'score': round(min(25.0, max(0.0, v3 + v4 + gen_v5)), 1), 'v5': gen_v5, 'varga_used': 'D9+D10', 'delta': 0.0, 'why': []}}
-
-        dw, ww = 0.0, []
-        if is_fixed: dw += 1.5; ww.append("+1.5 Fixed Lagna")
-        if ph['Mercury'] in (1, 2, 4, 5, 9, 10, 11) and ph['Mercury'] != MKS_HOUSE['Mercury']: dw += 1.5; ww.append(f"+1.5 Clean Merc H{ph['Mercury']}")
-        elif ph['Mercury'] in (6, 8, 12) or ph['Mercury'] == MKS_HOUSE['Mercury']: dw -= 1.5; ww.append(f"-1.5 Weak Merc H{ph['Mercury']}")
-        if ph['Venus'] in (1, 4, 5, 7, 9, 10): dw += 1.0; ww.append(f"+1.0 UX Venus H{ph['Venus']}")
-        if nnum in TECH_CRAFT_NAKS: dw += 1.0; ww.append("+1.0 Tech/Craft Star")
-        if is_vishti: dw -= 2.0; ww.append("-2.0 Vishti Bhadra")
-        elif is_fixed_kar: dw -= 1.0; ww.append(f"-1.0 Fixed {kar}")
-        out['website_tech'] = {'score': round(min(25.0, max(0.0, v3 + v4 + d10_s + dw)), 1), 'v5': d10_s, 'varga_used': 'D10', 'delta': round(dw, 1), 'why': ww}
-
-        dc, wc = 0.0, []
-        if s['sav'] >= 29: dc += 1.0; wc.append(f"+1.0 SAV {s['sav']}")
-        l10 = SIGN_LORD[house_sign(lr, 10)]
-        if ph[l10] in (1, 2, 4, 5, 7, 9, 10, 11) and ph[l10] != MKS_HOUSE.get(l10): dc += 1.0; wc.append(f"+1.0 10L {l10} H{ph[l10]}")
-        if hl in ('Mars', 'Saturn', 'Sun', 'Mercury'): dc += 1.0; wc.append(f"+1.0 {hl} Hora")
-        if is_rikta: dc -= 1.5; wc.append("-1.5 Rikta Tithi")
-        if is_vishti: dc -= 1.5; wc.append("-1.5 Vishti Karana")
-        out['career_deal'] = {'score': round(min(25.0, max(0.0, v3 + v4 + d10_s + dc)), 1), 'v5': d10_s, 'varga_used': 'D10', 'delta': round(dc, 1), 'why': wc}
-
-        df, wf = 0.0, []
-        if is_fixed: df += 1.5; wf.append("+1.5 Fixed Lagna")
-        if 'Dhana' in t_role or 'Laabha' in t_role: df += 1.0; wf.append(f"+1.0 {t_role}")
-        if hl in ('Venus', 'Jupiter', 'Sun'): df += 1.0; wf.append(f"+1.0 {hl} Wealth Hora")
-        if is_vishti: df -= 2.0; wf.append("-2.0 Vishti Bhadra")
-        if is_rikta: df -= 1.5; wf.append("-1.5 Rikta Tithi")
-        out['finance_wealth'] = {'score': round(min(25.0, max(0.0, v3 + v4 + d2_s + df)), 1), 'v5': d2_s, 'varga_used': 'D2', 'delta': round(df, 1), 'why': wf}
-
-        dp, wp = 0.0, []
-        if is_fixed: dp += 2.0; wp.append("+2.0 Fixed Lagna")
-        l4 = SIGN_LORD[house_sign(lr, 4)]
-        if ph[l4] in (1, 2, 4, 5, 7, 9, 10, 11) and ph[l4] != MKS_HOUSE.get(l4): dp += 1.0; wp.append(f"+1.0 4L {l4} H{ph[l4]}")
-        if hl in ('Mars', 'Venus', 'Saturn'): dp += 0.5; wp.append(f"+0.5 {hl} Hora")
-        if is_vishti: dp -= 2.0; wp.append("-2.0 Vishti Bhadra")
-        if is_rikta: dp -= 1.5; wp.append("-1.5 Rikta Tithi")
-        out['property_home'] = {'score': round(min(25.0, max(0.0, v3 + v4 + d4_s + dp)), 1), 'v5': d4_s, 'varga_used': 'D4', 'delta': round(dp, 1), 'why': wp}
-
-        ds, ws = 0.0, []
-        if yoga in YOGA_VETO or tnum in (15, 30): ds += 2.5; ws.append("+2.5 High-Tapas Yoga/Parva")
-        if hl in ('Jupiter', 'Moon', 'Sun', 'Mercury'): ds += 1.0; ws.append(f"+1.0 {hl} Sattvic Hora")
-        if 'Bhagya' in t_role or 'Putra' in t_role or ph['Jupiter'] in (1, 5, 9): ds += 1.0; ws.append("+1.0 Dharma/5H-9H")
-        out['sadhana_study'] = {'score': round(min(25.0, max(0.0, v3 + v4 + d9_s + ds)), 1), 'v5': d9_s, 'varga_used': 'D9', 'delta': round(ds, 1), 'why': ws}
-
-        return out
-
-    def compute_domains(self, lr: int, tnum: int, yoga: str, karana_name: str, hora_lord: str, ph: Dict[str, int]):
-        domains = []
-        klord = KARANA_LORD[karana_name]
-        t_role = self.tithi_roles[tnum][0]
-        triggers = {hora_lord, klord}
-        if lr in (3, 4, 8, 10) or 'Karma' in t_role or (triggers & {'Mars', 'Saturn', 'Sun', 'Venus'} and ph[SIGN_LORD[house_sign(lr, 10)]] not in (6, 8, 12)):
-            domains.append(('career', 'Career (D10)'))
-        if lr in (4, 9, 11) or 'Dhana' in t_role or 'Laabha' in t_role or (hora_lord in ('Venus', 'Jupiter', 'Sun') and karana_name != 'Vishti'):
-            domains.append(('wealth', 'Wealth (D2)'))
-        if lr in (6, 10, 2) or 'Matri' in t_role or (triggers & {'Mercury', 'Mars', 'Saturn'} and ph[SIGN_LORD[house_sign(lr, 4)]] in (1, 2, 4, 5, 7, 9, 10, 11)):
-            domains.append(('property', 'Property (D4)'))
-        if lr in (4, 2, 7) or 'Kalatra' in t_role or (hora_lord in ('Venus', 'Saturn', 'Moon') and ph[SIGN_LORD[house_sign(lr, 7)]] in (1, 4, 5, 7, 9, 10, 11)):
-            domains.append(('partnerships', 'Partnerships (D9)'))
-        if lr in (4, 2, 3) or 'Bhratri' in t_role or (triggers & {'Mars', 'Mercury', 'Moon'} and lr in (1, 3, 4, 6)):
-            domains.append(('action', 'Action (D3)'))
-        if 'Putra' in t_role or 'Bhagya' in t_role or (triggers & {'Mercury', 'Moon', 'Mars'} and ph[SIGN_LORD[house_sign(lr, 5)]] in (1, 4, 5, 7, 9, 10, 11)):
-            domains.append(('learning', 'Learning (D24)'))
-        if (lr in (2, 7, 10) or hora_lord in ('Saturn', 'Mars')) and hora_lord != 'Mercury' and klord != 'Mercury':
-            domains.append(('vehicles', 'Vehicles (D16)'))
-        if lr in (6, 2, 9) or yoga in ('Vyatipata', 'Vaidhriti') or tnum in (15, 30) or 'Bhagya' in t_role or hora_lord in ('Jupiter', 'Moon'):
-            domains.append(('sadhana', 'Sadhana (D20)'))
-        return domains[:4]
-
     @staticmethod
     def rank_key(s: dict, intent: str = 'general'):
         tier_ord = {'Gold': 4, 'Good': 3, 'Caution': 2, 'Avoid': 1}[s['tier']]
-        isc = s['intents'][intent]['score']
-        if intent == 'sadhana_study' and s['vetoes'] and all(v in YOGA_VETO for v in s['vetoes']):
-            tier_ord = 3
-        return (1 if s['is_apex'] else 0, tier_ord, isc, s['v4'], s['v3'], 1 if s['is_override'] else 0, s['dur_m'])
+        return (1 if s['is_apex'] else 0, tier_ord, s['pvr_score'], s['d1_score'], s['panch_score'], 1 if s['is_override'] else 0, s['dur_m'])
 
-    def evaluate_range(self, astro_data: dict, wake_end_hhmm: str = '22:30', min_dur: int = 8, intent: str = 'general', hora_mode: str = 'equal') -> dict:
+    def evaluate_range(self, astro_data: dict, wake_end_hhmm: str = '22:30', min_dur: int = 8,
+                       intent: str = 'general', hora_mode: str = 'equal') -> dict:
         tithi_segs, karana_segs = astro_data['tithi_segs'], astro_data['karana_segs']
         nak_segs, moon_segs = astro_data['nak_segs'], astro_data['moon_segs']
         full_planets = astro_data['has_exact_planets']
         wake_min = parse_hm(wake_end_hhmm) or (22 * 60 + 30)
-
+        tithi_bounds = [e for _, _, e in tithi_segs]
         days_out, all_waking, apex_list = [], [], []
-        stats = {'waking': 0, 'night': 0, 'Apex': 0, 'Gold': 0, 'Good': 0, 'Caution': 0, 'Avoid': 0, 'Override': 0, 'v4_strong': 0, 'alert_days': 0}
+        stats = {'waking': 0, 'night': 0, 'Apex': 0, 'Gold': 0, 'Good': 0, 'Caution': 0, 'Avoid': 0, 'Override': 0, 'alert_days': 0}
 
         for dm in astro_data['days']:
             i, d, day_name = dm['day_idx'], dm['date'], dm['day_name']
-            vara = VARA_NUM[day_name]
+            vara, vara_lord = VARA_NUM[day_name], VARA_LORD[day_name]
             sr, ss, next_sr, yoga = dm['sr'], dm['ss'], dm['next_sr'], dm['yoga']
             bad = [dm['rahu'], dm['yama'], dm['gulika']] + dm['durs'] + dm['varjyas']
-
             act_dasa = get_active_dasas(self.profile, dm['date_iso'])
-            active_dasa_lords = set()
-            for sys_k in ('ashtottari', 'vimsottari', 'moola'):
-                if sys_k in act_dasa:
-                    active_dasa_lords.update([act_dasa[sys_k]['md'], act_dasa[sys_k]['ad']])
-            active_dasa_lords -= {'Rahu', 'Ketu'}
+            dasa_lords = {act_dasa[k][m] for k in ('ashtottari', 'vimsottari', 'moola') if k in act_dasa for m in ('md', 'ad')} - {'Rahu', 'Ketu'}
 
-            start_idx = CHALDEAN.index(VARA_LORD[day_name])
+            start_idx = CHALDEAN.index(vara_lord)
             if hora_mode == 'mahakala':
-                day_len, night_len = (ss - sr) / 12.0, (next_sr - ss) / 12.0
-                hora_segs = (
-                    [((CHALDEAN[(start_idx + k) % 7], f"Day H{k + 1}"), sr + k * day_len, sr + (k + 1) * day_len) for k in range(12)]
-                    + [((CHALDEAN[(start_idx + 12 + k) % 7], f"Night H{k + 1}"), ss + k * night_len, ss + (k + 1) * night_len) for k in range(12)]
-                )
+                dl, nl = (ss - sr) / 12.0, (next_sr - ss) / 12.0
+                hora_segs = ([((CHALDEAN[(start_idx + k) % 7], f"Day H{k + 1}"), sr + k * dl, sr + (k + 1) * dl) for k in range(12)]
+                             + [((CHALDEAN[(start_idx + 12 + k) % 7], f"Night H{k + 1}"), ss + k * nl, ss + (k + 1) * nl) for k in range(12)])
             else:
-                # JHora default 'Hora Lord': 24 equal-length Horas from Sunrise to Next Sunrise (~60 min each)
-                eq_len = (next_sr - sr) / 24.0
-                hora_segs = [
-                    ((CHALDEAN[(start_idx + k) % 7], f"H{k + 1}"), sr + k * eq_len, sr + (k + 1) * eq_len)
-                    for k in range(24)
-                ]
+                el = (next_sr - sr) / 24.0
+                hora_segs = [((CHALDEAN[(start_idx + k) % 7], f"H{k + 1}"), sr + k * el, sr + (k + 1) * el) for k in range(24)]
 
             day_mid = (sr + ss) / 2.0
-            _, mid_lons = dm['planets_fn'](day_mid, lookup_seg(moon_segs, day_mid))
+            _, mid_lons, _ = dm['state_fn'](day_mid, lookup_seg(moon_segs, day_mid))
             day_alerts = self.check_sensitive_transits(mid_lons, full_planets) if mid_lons else []
-            seen_day_alert_keys = {(a['planet'], a['target']) for a in day_alerts}
+            seen_al = {(a['planet'], a['target']) for a in day_alerts}
 
             wake_cut = i * 1440 + wake_min
             pts = {sr, ss, next_sr, wake_cut}
-            for _, s, e in dm['lagna_segs']: pts.add(s); pts.add(e)
-            for _, s, e in hora_segs: pts.add(s); pts.add(e)
+            for _, s, e in dm['lagna_segs']: pts.update([s, e])
+            for _, s, e in hora_segs: pts.update([s, e])
             for sl in (tithi_segs, karana_segs, nak_segs, moon_segs):
                 for _, s, e in sl:
                     if sr < s < next_sr: pts.add(s)
@@ -955,90 +1036,104 @@ class MuhurtaScorerV5:
                     dur_m = int(round(ce - cs))
                     if dur_m < min_dur: continue
                     is_night = (ce > wake_cut + 0.5)
+                    smid = (cs + ce) / 2.0
+                    kar = lookup_seg(karana_segs, smid); klord = KARANA_LORD[kar]
+                    hora_lord, hora_num_lbl = lookup_seg(hora_segs, smid)
+                    tithi_lord, nak_lord = get_tithi_lord(tnum), get_nak_lord(nnum)
+                    tithi_sandhi = any(abs(smid - tb) <= 18.0 for tb in tithi_bounds)
+
+                    pmap, lons, cond = dm['state_fn'](smid, mr)
+                    d1_res = self.audit_d1_pvr(lr, pmap, cond, kar, hora_lord, vara_lord, tithi_lord, nak_lord, tnum, dasa_lords)
+                    ph = d1_res['ph']
+
                     c_pts, c_lbl, c_v = self.score_chandra(mr)
                     ta_pts, ta_lbl, ta_v = self.score_tara(nnum)
-                    ti_pts, ti_v = self.tithi_pts[tnum], self.tithi_veto.get(tnum)
-                    y_pts = 0 if (yoga in YOGA_BAD or yoga in YOGA_VETO) else 2
+                    raw_ti = self.tithi_pts[tnum]
+                    ti_pts = 1.5 if raw_ti == 2 else (0.5 if raw_ti == 1 else 0.0)
+                    if tithi_sandhi: ti_pts = max(0.0, ti_pts - 0.5); d1_res['ca'].append("Tithi Sandhi")
+                    ti_v = self.tithi_veto.get(tnum)
+                    y_pts = 0.0 if yoga in YOGA_VETO else (0.5 if yoga in YOGA_BAD else 1.5)
                     y_v = yoga if yoga in YOGA_VETO else None
-                    v3 = c_pts + ta_pts + ti_pts + y_pts
+                    kv_pts = (0.5 if d1_res['k_ok'] else 0.0) + (0.5 if d1_res['v_ok'] else 0.0)
+
+                    panch_score = round(min(8.0, c_pts + ta_pts + ti_pts + y_pts + kv_pts), 1)
+                    d1_score = d1_res['d1_total']
+                    pvr_score = round(min(20.0, panch_score + d1_score), 1)
                     vetoes = [v for v in (c_v, ta_v, ti_v, y_v) if v]
-                    if vetoes or v3 == 0: tier = 'Avoid'
-                    elif v3 >= 9 and c_pts >= 2 and ta_pts == 3 and ti_pts == 2 and y_pts == 2: tier = 'Gold'
-                    elif v3 >= 6: tier = 'Good'
+                    if vetoes or pvr_score <= 4.0: tier = 'Avoid'
+                    elif pvr_score >= 14.5 and c_pts >= 1.5 and ta_pts == 2.0: tier = 'Gold'
+                    elif pvr_score >= 11.0: tier = 'Good'
                     else: tier = 'Caution'
+                    is_apex = (tier == 'Gold' and pvr_score >= 16.5 and d1_score >= 9.5 and panch_score >= 6.5)
+                    is_override = (tier == 'Avoid' and len(vetoes) == 1 and d1_score >= 9.5 and d1_res['m_pts'] >= 3.0)
 
-                    smid = (cs + ce) / 2.0
-                    kar = lookup_seg(karana_segs, smid)
-                    klord = KARANA_LORD[kar]
-                    hora_lord, hora_num_lbl = lookup_seg(hora_segs, smid)
-                    pmap, lons = dm['planets_fn'](smid, mr)
-                    v4, mp, sp, bp, kp, hp, hi, ca, jb, abh, ph = self.audit_muhurta_chart(lr, pmap, kar, hora_lord)
-                    v4_tier = 'Strong' if v4 >= 8 else ('Solid' if v4 >= 5 else 'Mixed')
-                    is_apex = (tier == 'Gold' and v4 >= 8)
-                    is_override = (tier == 'Avoid' and len(vetoes) == 1 and v4 >= 8 and mp >= 3)
-                    domains = self.compute_domains(lr, tnum, yoga, kar, hora_lord, ph)
+                    panch_lords = {'hora': hora_lord, 'vara': vara_lord, 'tithi': tithi_lord, 'nak': nak_lord, 'karana': klord}
+                    vargas_out = {vk: self.scan_sub_hora_varga(vk, cs, ce, i, dm['asc_fn'], dm['state_fn'], mr, full_planets, lr, ph, tnum, kar, panch_lords) for vk in ACTION_VARGAS}
+                    v_ranked = sorted(ACTION_VARGAS, key=lambda vk: (vargas_out[vk]['best_score'], vargas_out[vk]['best_dur']), reverse=True)
+                    spotlights = [{'varga': vk, 'icon': VARGA_DOMAIN_META[vk]['icon'], 'short': VARGA_DOMAIN_META[vk]['short'],
+                                   'score': vargas_out[vk]['best_score'], 'lagna': vargas_out[vk]['best_lagna'],
+                                   'time_str': vargas_out[vk]['best_time'], 'strength': 'prime'}
+                                  for vk in v_ranked if vargas_out[vk]['best_score'] >= 4.0]
+                    if not spotlights:
+                        spotlights = [{'varga': vk, 'icon': VARGA_DOMAIN_META[vk]['icon'], 'short': VARGA_DOMAIN_META[vk]['short'],
+                                       'score': vargas_out[vk]['best_score'], 'lagna': vargas_out[vk]['best_lagna'],
+                                       'time_str': vargas_out[vk]['best_time'], 'strength': 'good'}
+                                      for vk in v_ranked[:2] if vargas_out[vk]['best_score'] >= 3.4]
 
-                    v5_map = {v: self.audit_live_varga(v, lons, full_planets) for v in ('D9', 'D10', 'D2', 'D4')}
                     slot_alerts = self.check_sensitive_transits(lons, full_planets) if lons else []
                     for al in slot_alerts:
-                        if not is_night and (al['planet'], al['target']) not in seen_day_alert_keys:
-                            day_alerts.append(al); seen_day_alert_keys.add((al['planet'], al['target']))
+                        if not is_night and (al['planet'], al['target']) not in seen_al:
+                            day_alerts.append(al); seen_al.add((al['planet'], al['target']))
 
-                    house_occ: Dict[int, List[str]] = {}
-                    p_abbr = {'Sun': 'Su', 'Moon': 'Mo', 'Mars': 'Ma', 'Mercury': 'Me', 'Jupiter': 'Ju', 'Venus': 'Ve', 'Saturn': 'Sa', 'Rahu': 'Ra', 'Ketu': 'Ke'}
-                    for pl, hnum in ph.items(): house_occ.setdefault(hnum, []).append(p_abbr[pl])
-                    chart_summary = " · ".join(f"H{h}:{','.join(house_occ[h])}" for h in sorted(house_occ))
+                    cond_flags = []
+                    if tithi_sandhi: cond_flags.append("Tithi Sandhi")
+                    if cond.get('lagna_gandanta'): cond_flags.append("Lagna Gandanta")
+                    if cond.get('moon_gandanta'): cond_flags.append("Moon Gandanta")
+                    if cond.get('combust'): cond_flags.append("Combust: " + ", ".join(f"{PLANET_ABBR[k]}({v:.0f}°)" for k, v in cond['combust'].items()))
+                    if cond.get('wars'): cond_flags.append("War: " + "; ".join(cond['wars']))
+
+                    h_occ: Dict[int, List[str]] = {}
+                    for pl, hn in ph.items(): h_occ.setdefault(hn, []).append(PLANET_ABBR[pl])
 
                     slot_obj = {
                         'day_idx': i, 'date': d, 'date_iso': d.isoformat(),
                         'date_str': d.strftime('%b %-d, %Y') if os.name != 'nt' else d.strftime('%b %d, %Y').replace(' 0', ' '),
                         'day_name': day_name, 'start_abs': cs, 'end_abs': ce,
-                        'time_str': f"{fmt_hm_local(cs, i)}–{fmt_hm_local(ce, i)}",
-                        'dur_m': dur_m, 'is_night': is_night,
+                        'time_str': f"{fmt_hm_local(cs, i)}–{fmt_hm_local(ce, i)}", 'dur_m': dur_m, 'is_night': is_night,
                         'lr': lr, 'lagna_name': RASHI_NAME[lr], 'lagna_short': RASHI_SHORT[lr], 'sav': self.sav[lr],
                         'mr': mr, 'moon_short': RASHI_SHORT[mr], 'mo_bav': self.mo_bav[mr],
-                        'tnum': tnum, 'nnum': nnum,
-                        'tithi_short': TITHI_SHORT[tnum], 't_role': self.tithi_roles[tnum][0],
-                        'nak_full': NAK_FULL[NAK_LIST[nnum - 1]],
-                        'c_pts': c_pts, 'c_lbl': c_lbl, 'ta_pts': ta_pts, 'ta_lbl': ta_lbl,
-                        'ti_pts': ti_pts, 'y_pts': y_pts, 'yoga': yoga,
-                        'v3': v3, 'tier': tier, 'vetoes': vetoes,
+                        'tnum': tnum, 'nnum': nnum, 'tithi_short': TITHI_SHORT[tnum], 't_role': self.tithi_roles[tnum][0],
+                        'tithi_lord': tithi_lord, 'nak_lord': nak_lord, 'tithi_sandhi': tithi_sandhi,
+                        'nak_full': NAK_FULL[NAK_LIST[nnum - 1]], 'c_pts': c_pts, 'c_lbl': c_lbl,
+                        'ta_pts': ta_pts, 'ta_lbl': ta_lbl, 'ti_pts': ti_pts, 'y_pts': y_pts, 'kv_pts': kv_pts, 'yoga': yoga,
+                        'panch_score': panch_score, 'd1_score': d1_score, 'pvr_score': pvr_score, 'tier': tier, 'vetoes': vetoes,
                         'kar': kar, 'klord': klord, 'hora_lord': hora_lord, 'hora_num_lbl': hora_num_lbl,
                         'hora_h': ph[hora_lord], 'hora_note': self.hora_notes[hora_lord],
-                        'is_dasa_hora': hora_lord in active_dasa_lords, 'is_yk_hora': hora_lord in self.yogakarakas,
-                        'v4': v4, 'v4_tier': v4_tier, 'mp': mp, 'sp': sp, 'bp': bp, 'kp': kp, 'hp': hp,
-                        'v5_map': v5_map, 'alerts': slot_alerts, 'hi': hi, 'ca': ca, 'jb': jb, 'abh': abh,
+                        'is_dasa_hora': hora_lord in dasa_lords, 'is_yk_hora': hora_lord in self.yogakarakas,
+                        'd1_breakdown': {'m': d1_res['m_pts'], 's': d1_res['s_pts'], 'b': d1_res['b_pts'], 'h': d1_res['h_pts'], 'pl': d1_res['pl_pts']},
+                        'd1_houses': d1_res['houses'], 'vargas': vargas_out, 'spotlights': spotlights, 'cond_flags': cond_flags,
+                        'alerts': slot_alerts, 'hi': d1_res['hi'], 'ca': d1_res['ca'], 'jb': d1_res['jb'], 'abh': d1_res['abh'],
                         'is_apex': is_apex, 'is_override': is_override,
-                        'domains': domains, 'chart_summary': chart_summary,
+                        'chart_summary': " · ".join(f"H{h}:{','.join(h_occ[h])}" for h in sorted(h_occ)),
                         'day_rank': None, 'period_rank': None,
                     }
-                    slot_obj['intents'] = self.compute_intent_scores(slot_obj, ph, v5_map)
-                    slot_obj['active_score'] = slot_obj['intents'][intent]['score']
-                    slot_obj['combined'] = slot_obj['active_score']
                     slots.append(slot_obj)
-
                     if not is_night:
                         stats['waking'] += 1; stats[tier] += 1; all_waking.append(slot_obj)
                         if is_apex: stats['Apex'] += 1; apex_list.append(slot_obj)
                         if is_override: stats['Override'] += 1
-                        if v4 >= 8: stats['v4_strong'] += 1
-                    else:
-                        stats['night'] += 1
+                    else: stats['night'] += 1
 
-            w_sorted = sorted([s for s in slots if not s['is_night']], key=lambda x: self.rank_key(x, intent), reverse=True)
+            w_sorted = sorted([s for s in slots if not s['is_night']], key=lambda x: self.rank_key(x), reverse=True)
             for rk_i, sl in enumerate(w_sorted, 1): sl['day_rank'] = rk_i
             if day_alerts: stats['alert_days'] += 1
-
-            mr_sr = lookup_seg(moon_segs, sr + 1)
-            mr_ev = lookup_seg(moon_segs, min(wake_cut, next_sr - 1))
+            mr_sr, mr_ev = lookup_seg(moon_segs, sr + 1), lookup_seg(moon_segs, min(wake_cut, next_sr - 1))
             moon_hdr = f"{RASHI_NAME[mr_sr]} (BAV {self.mo_bav[mr_sr]})" if mr_sr == mr_ev else f"{RASHI_SHORT[mr_sr]}({self.mo_bav[mr_sr]}) → {RASHI_SHORT[mr_ev]}({self.mo_bav[mr_ev]})"
             t_pak, t_nm = TITHI_NAMES[dm['tithi_sr'] - 1]
             date_lbl = d.strftime('%b %-d, %Y') if os.name != 'nt' else d.strftime('%b %d, %Y').replace(' 0', ' ')
-
             days_out.append({
                 'day_idx': i, 'date': d, 'date_iso': d.isoformat(), 'day_name': day_name,
-                'full_date': f"{date_lbl} ({day_name[:3]})",
-                'sr': fmt_hm_local(sr, i), 'ss': fmt_hm_local(ss, i), 'vara_lord': VARA_LORD[day_name],
+                'full_date': f"{date_lbl} ({day_name[:3]})", 'sr': fmt_hm_local(sr, i), 'ss': fmt_hm_local(ss, i), 'vara_lord': vara_lord,
                 'sunrise_tithi': f"{t_pak} {t_nm} (→{fmt_hm_local(dm['tithi_sr_end'], i)})",
                 'sunrise_nak': f"{NAK_FULL[NAK_LIST[dm['nak_sr'] - 1]]} (→{fmt_hm_local(dm['nak_sr_end'], i)})",
                 'yoga': yoga, 'yoga_status': 'Veto' if yoga in YOGA_VETO else ('Bad' if yoga in YOGA_BAD else 'Good'),
@@ -1054,10 +1149,9 @@ class MuhurtaScorerV5:
                 'waking_good': sum(1 for s in slots if not s['is_night'] and s['tier'] == 'Good'),
             })
 
-        all_waking_sorted = sorted(all_waking, key=lambda x: self.rank_key(x, intent), reverse=True)
+        all_waking_sorted = sorted(all_waking, key=lambda x: self.rank_key(x), reverse=True)
         for rk, sl in enumerate(all_waking_sorted, 1): sl['period_rank'] = rk
         apex_list.sort(key=lambda s: s['period_rank'])
-
         mid_date = astro_data['start_date'] + dt.timedelta(days=(astro_data['end_date'] - astro_data['start_date']).days // 2)
         return {
             'start_date': astro_data['start_date'], 'end_date': astro_data['end_date'],
@@ -1065,438 +1159,6 @@ class MuhurtaScorerV5:
             'default_intent': intent, 'period_dasas': get_active_dasas(self.profile, mid_date.isoformat()),
             'stats': stats, 'days': days_out, 'all_waking_sorted': all_waking_sorted, 'apex_list': apex_list,
         }
-
-
-def render_html(result: dict, profile: dict, city: str) -> str:
-    esc = html.escape
-    stats = result['stats']
-    sd, ed = result['start_date'], result['end_date']
-    def_intent = result['default_intent']
-    range_title = f"{sd.strftime('%B %Y')}" if (sd.day == 1 and sd.month == ed.month and (ed + dt.timedelta(days=1)).day == 1) else f"{sd.strftime('%b %d')}–{ed.strftime('%b %d, %Y')}"
-    pd = result['period_dasas']
-    vim_str = f"{pd['vimsottari']['md']} / {pd['vimsottari']['ad']}" if 'vimsottari' in pd else '—'
-    ash_str = f"{pd['ashtottari']['md']} / {pd['ashtottari']['ad']}" if 'ashtottari' in pd else '—'
-    moo_str = f"{pd['moola']['md']} / {pd['moola']['ad']}" if 'moola' in pd else '—'
-    sud_str = f"{pd['sudasa']['md']} / {pd['sudasa']['ad']}" if 'sudasa' in pd else '—'
-
-    intent_opts = "".join(
-        f'<option value="{k}"{" selected" if k == def_intent else ""}>{esc(m["label"])} ({esc(m["varga"])})</option>'
-        for k, m in INTENT_META.items()
-    )
-
-    apex_cards_html = []
-    for s in result['apex_list']:
-        dom_str = " · ".join(d[1] for d in s['domains'][:3])
-        hi_str = " · ".join(s['hi'][:3])
-        v5_str = f"D9:{s['v5_map']['D9']['lagna']}({s['v5_map']['D9']['score']}/5) · D10:{s['v5_map']['D10']['lagna']}({s['v5_map']['D10']['score']}/5) · D2:{s['v5_map']['D2']['lagna']}({s['v5_map']['D2']['score']}/5)"
-        apex_cards_html.append(f"""
-    <div class="apex-card" onclick="jumpToDay('{s['date_iso']}')">
-      <div class="apex-top">
-        <span class="apex-date">#{s['period_rank']} · {esc(s['date_str'])} ({s['day_name'][:3]})</span>
-        <span class="apex-scores">{s['active_score']:.1f}/25 · V3 {s['v3']} · V4 {s['v4']}</span>
-      </div>
-      <div class="apex-time">{esc(s['time_str'])} <span class="muted">({s['dur_m']}m)</span> · <strong>{esc(s['lagna_name'])}</strong> <span class="sav-mini">SAV {s['sav']}</span></div>
-      <div class="apex-v4">Hora: <strong>{esc(s['hora_lord'])}</strong> ({s['hora_num_lbl']}, H{s['hora_h']}) · Karana: <strong>{esc(s['kar'])}</strong> ({s['klord']})</div>
-      <div class="apex-v5">Live V5: {esc(v5_str)}</div>
-      <div class="apex-meta">{esc(s['tithi_short'])} ({esc(s['t_role'])}) · {esc(s['nak_full'])} ({esc(s['ta_lbl'])}) · {esc(s['yoga'])}</div>
-      <div class="apex-hi">{esc(hi_str)}</div>
-      <div class="apex-doms">{esc(dom_str)}</div>
-    </div>""")
-
-    top_n = min(25, len(result['all_waking_sorted']))
-    lb_rows_html = []
-    for s in result['all_waking_sorted'][:top_n]:
-        badge = '<span class="ribbon rib-apex">🏆 APEX</span>' if s['is_apex'] else (
-            '<span class="ribbon rib-ovr">⚡ OVERRIDE</span>' if s['is_override'] else f'<span class="tier-pill tier-{s["tier"].lower()}">{s["tier"]}</span>'
-        )
-        v5_d10, v5_d9 = s['v5_map']['D10'], s['v5_map']['D9']
-        lb_rows_html.append(f"""
-    <tr onclick="jumpToDay('{s['date_iso']}')" style="cursor:pointer;">
-      <td><strong>#{s['period_rank']}</strong></td>
-      <td><strong>{esc(s['date_str'])}</strong> ({s['day_name'][:3]})</td>
-      <td><strong>{esc(s['time_str'])}</strong> <span class="muted">({s['dur_m']}m)</span></td>
-      <td>{esc(s['lagna_name'])} <span class="sav-mini">SAV {s['sav']}</span></td>
-      <td><strong>{esc(s['hora_lord'])}</strong> <span class="muted">(H{s['hora_h']})</span></td>
-      <td>D9:{v5_d9['lagna']}({v5_d9['score']}) · D10:{v5_d10['lagna']}({v5_d10['score']})</td>
-      <td>{badge}</td>
-      <td><strong>{s['active_score']:.1f}/25</strong> <span class="muted">(V3:{s['v3']} · V4:{s['v4']})</span></td>
-    </tr>""")
-
-    day_blocks_html = []
-    for d in result['days']:
-        if d['waking_apex']: badge_hdr = f'<span class="hdr-pill pill-apex">🏆 {d["waking_apex"]} Prime Apex</span>'
-        elif d['waking_gold']: badge_hdr = f'<span class="hdr-pill pill-gold">★ {d["waking_gold"]} Gold</span>'
-        elif d['waking_good']: badge_hdr = f'<span class="hdr-pill pill-good">✓ {d["waking_good"]} Good</span>'
-        else: badge_hdr = '<span class="hdr-pill pill-muted">No Gold/Good Waking</span>'
-
-        alert_banner = ""
-        if d['alerts']:
-            al_chips = "".join(f'<span class="alert-chip">⚡ {esc(a["text"])}</span>' for a in d['alerts'])
-            alert_banner = f'<div class="alert-bar"><strong>Sensitive Natal Transits (±{profile.get("sensitive_point_orb_deg", 3.0):.0f}°):</strong> {al_chips}</div>'
-
-        rows_html = []
-        for idx_in_day, s in enumerate(d['slots']):
-            dom_keys = " ".join(k for k, _ in s['domains'])
-            boost_keys = [k for cond, k in [(s['jb'], 'jup'), (s['abh'], 'abhijit'), (s['sav'] >= 29, 'highsav'), (bool(s['alerts']), 'transit')] if cond]
-            sav_cls = "sav-super" if s['sav'] >= 33 else ("sav-high" if s['sav'] >= 29 else ("sav-mid" if s['sav'] >= 26 else "sav-low"))
-            tier_cls, v4_cls = f"tier-{s['tier'].lower()}", f"v4-{s['v4_tier'].lower()}"
-            hp_cls = "hp-top" if s['hp'] == 2 else ("hp-mid" if s['hp'] == 1 else "hp-low")
-
-            ribbons = []
-            if s['is_apex']: ribbons.append('<span class="ribbon rib-apex">🏆 PRIME APEX</span>')
-            if s['is_override']: ribbons.append('<span class="ribbon rib-ovr">⚡ CHART OVERRIDE</span>')
-            if s['day_rank'] == 1 and not s['is_night'] and s['tier'] in ('Gold', 'Good'): ribbons.append('<span class="ribbon rib-best">★ #1 TODAY</span>')
-            if s['is_night']: ribbons.append('<span class="ribbon rib-night">🌙 Late Night</span>')
-
-            veto_html = f'<div class="veto-line">Veto: {esc(", ".join(s["vetoes"]))}</div>' if s['vetoes'] else ''
-            boost_badges = []
-            if s['jb']: boost_badges.append('<span class="chip chip-jup">♃ Jup→Lag</span>')
-            if s['abh']: boost_badges.append('<span class="chip chip-abh">☀ Abhijit Lagna</span>')
-            if s['is_dasa_hora']: boost_badges.append('<span class="chip chip-dasa">⚡ Active Dasa Hora</span>')
-            elif s['is_yk_hora']: boost_badges.append(f'<span class="chip chip-yk">★ {s["hora_lord"]} YK Hora</span>')
-
-            v5_chips = []
-            for vk in ('D9', 'D10', 'D2', 'D4'):
-                vd = s['v5_map'][vk]
-                vc = 'v5-hi' if vd['score'] >= 4 else ('v5-mid' if vd['score'] >= 2 else 'v5-lo')
-                v5_chips.append(f'<span class="v5-chip {vc}" title="{esc(vd["mini"])}">{vk}:{vd["lagna"]} {vd["score"]}/5</span>')
-            v5_detail = " | ".join(f"{vk}({s['v5_map'][vk]['lagna']}): {s['v5_map'][vk]['mini']}" for vk in ('D9', 'D10', 'D2', 'D4'))
-
-            slot_alert_html = "".join(f'<div class="slot-alert">⚡ {esc(a["text"])}</div>' for a in s['alerts'])
-            hi_html = f'<div class="v4-hi">+ {esc(" · ".join(s["hi"]))}</div>' if s['hi'] else ''
-            ca_html = f'<div class="v4-ca">⚠ {esc(" · ".join(s["ca"]))}</div>' if s['ca'] else ''
-            dom_chips = "".join(f'<span class="dom-chip dom-{k}">{esc(lbl)}</span>' for k, lbl in s['domains'])
-
-            intent_attrs = " ".join(
-                f'data-isc-{ik}="{s["intents"][ik]["score"]:.1f}" data-iwhy-{ik}="{esc(" · ".join(s["intents"][ik]["why"]))}"'
-                for ik in INTENT_META
-            )
-            cur_i = s['intents'][def_intent]
-            why_line = f'<div class="intent-why">{esc(" · ".join(cur_i["why"]))}</div>'
-            rank_cell = f'<div class="rank-badge">#{s["day_rank"]} Day</div><div class="mrank-sub">Score: <strong class="isc-val">{cur_i["score"]:.1f}</strong>/25</div>' if not s['is_night'] else f'<div class="mrank-sub">Night · <strong class="isc-val">{cur_i["score"]:.1f}</strong>/25</div>'
-
-            rows_html.append(f"""
-        <tr class="slot-row {'night-row' if s['is_night'] else 'wake-row'} {tier_cls}-row"
-            data-tier="{s['tier']}" data-apex="{'1' if s['is_apex'] else '0'}"
-            data-override="{'1' if s['is_override'] else '0'}" data-v4tier="{s['v4_tier']}"
-            data-hora="{s['hora_lord']}" data-dasa="{'1' if s['is_dasa_hora'] else '0'}" data-yk="{'1' if s['is_yk_hora'] else '0'}"
-            data-domains="{dom_keys}" data-boosts="{' '.join(boost_keys)}"
-            data-night="{'1' if s['is_night'] else '0'}" data-chrono="{idx_in_day}" data-dur="{s['dur_m']}"
-            data-v3="{s['v3']}" data-v4="{s['v4']}" {intent_attrs}>
-          <td class="col-time">
-            <div class="time-main">{esc(s['time_str'])}</div>
-            <div class="time-sub">{s['dur_m']} min · <strong>{esc(s['lagna_name'])}</strong> <span class="sav-badge {sav_cls}">SAV {s['sav']}</span></div>
-            <div class="ribbons">{''.join(ribbons)}</div>
-            {slot_alert_html}
-          </td>
-          <td class="col-hora">
-            <div class="hora-pill {hp_cls}"><strong>{esc(s['hora_lord'])} Hora</strong> · H{s['hora_h']}</div>
-            <div class="mini-bk">{esc(s['hora_num_lbl'])} · {esc(s['hora_note'])}</div>
-            <div class="hk-line">Karana: <strong>{esc(s['kar'])}</strong> ({s['klord']})</div>
-            <div class="boost-row">{''.join(boost_badges)}</div>
-          </td>
-          <td class="col-rank">
-            {rank_cell}
-            <div style="margin-top:4px;"><span class="tier-pill {tier_cls}">{s['tier']}</span> <span class="v4-pill {v4_cls}">V4 {s['v4']}/10</span></div>
-            <div class="mini-bk">V3:{s['v3']}/10 (C{s['c_pts']}·T{s['ta_pts']}·Ti{s['ti_pts']}·Y{s['y_pts']}) · V4:M{s['mp']}S{s['sp']}B{s['bp']}K{s['kp']}H{s['hp']}</div>
-            {why_line}
-            {veto_html}
-          </td>
-          <td class="col-v4">
-            <div class="v5-row">{''.join(v5_chips)}</div>
-            {hi_html}{ca_html}
-            <div class="panch-mini"><strong>{esc(s['tithi_short'])}</strong> ({esc(s['t_role'])}) · {esc(s['nak_full'])} ({esc(s['ta_lbl'])})</div>
-            <div class="panch-mini">Moon: <strong>{s['moon_short']}</strong> ({esc(s['c_lbl'])}, BAV {s['mo_bav']}) · Yoga: <strong>{esc(s['yoga'])}</strong></div>
-            <div class="chart-detail">D1 ({s['lagna_short']}): {esc(s['chart_summary'])}<br>V5: {esc(v5_detail)}</div>
-          </td>
-          <td class="col-dom">
-            <div class="dom-wrap">{dom_chips if dom_chips else '<span class="muted">General Routine</span>'}</div>
-          </td>
-        </tr>""")
-
-        yoga_cls = "y-veto" if d['yoga_status'] == 'Veto' else ("y-bad" if d['yoga_status'] == 'Bad' else "y-good")
-        day_blocks_html.append(f"""
-    <section class="day-card" id="day-{d['date_iso']}" data-day="{d['date_iso']}">
-      <div class="day-hdr">
-        <div class="day-title-row">
-          <div>
-            <h3>{esc(d['full_date'])} <span class="vara-tag">Vara: {d['vara_lord']}</span></h3>
-            <div class="day-sub">
-              ☀ {d['sr']} – {d['ss']} · Moon: <strong>{esc(d['moon_hdr'])}</strong> ·
-              Sunrise: {esc(d['sunrise_tithi'])} · {esc(d['sunrise_nak'])} ·
-              Yoga: <span class="{yoga_cls}">{esc(d['yoga'])}</span>
-            </div>
-          </div>
-          <div class="hdr-badges">{badge_hdr}</div>
-        </div>
-        {alert_banner}
-        <div class="excl-bar">
-          <span><strong>Exclusions:</strong></span>
-          <span>Rahu {esc(d['rahu'])}</span><span>Yama {esc(d['yama'])}</span>
-          <span>Gulika {esc(d['gulika'])}</span><span>Dur {esc(d['durs'])}</span><span>Varjya {esc(d['varjya'])}</span>
-        </div>
-      </div>
-      <div class="tbl-wrap">
-        <table class="slot-tbl">
-          <thead>
-            <tr><th>Time &amp; Rising Lagna</th><th>Exact Hora &amp; Karana</th><th>Intent Score &amp; V3 / V4</th><th>V5 Live Vargas &amp; Chart Audit</th><th>16-Varga Domain Fit</th></tr>
-          </thead>
-          <tbody>
-            {''.join(rows_html) if rows_html else '<tr><td colspan="5" class="empty-msg">No Panchaka Rahita windows ≥ 8 min today.</td></tr>'}
-          </tbody>
-        </table>
-      </div>
-    </section>""")
-
-    apex_section = f"""
-  <section class="apex-panel">
-    <h2>🏆 Prime Apex Hora Windows — {esc(range_title)} ({stats['Apex']} Waking Slots · V3 Gold 10/10 + V4 Strong 8–10/10)</h2>
-    <div class="apex-grid">{''.join(apex_cards_html)}</div>
-  </section>""" if apex_cards_html else ""
-
-    intent_meta_json = json.dumps(INTENT_META)
-
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{esc(range_title)} Personal Muhurta Calendar V5 (Live Vargas + Intent Engine) — {esc(city)}</title>
-<style>
-  :root {{ --bg:#0f172a; --card:#1e293b; --card2:#162032; --border:#334155; --text:#f1f5f9; --muted:#94a3b8;
-    --gold:#f59e0b; --gold-bg:rgba(245,158,11,.15); --good:#10b981; --good-bg:rgba(16,185,129,.14);
-    --caut:#38bdf8; --caut-bg:rgba(56,189,248,.13); --avoid:#f43f5e; --avoid-bg:rgba(244,63,94,.13);
-    --apex:#fde047; --ovr:#c084fc; }}
-  * {{ box-sizing:border-box; }}
-  body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }}
-  .wrap {{ max-width:1440px; margin:0 auto; padding:20px 16px 60px; }}
-  header.hero {{ background:linear-gradient(135deg,#1e1b4b 0%,#0f172a 55%,#132a2e 100%); border:1px solid #334155; border-radius:16px; padding:22px 24px; margin-bottom:16px; }}
-  .hero h1 {{ margin:0 0 6px; font-size:1.52rem; }} .hero-sub {{ color:var(--muted); font-size:.88rem; margin-bottom:14px; }}
-  .profile-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px; }}
-  .prof-box {{ background:rgba(15,23,42,.65); border:1px solid #334155; border-radius:10px; padding:10px 12px; font-size:.82rem; }}
-  .prof-lbl {{ font-size:.7rem; text-transform:uppercase; letter-spacing:.06em; color:#38bdf8; font-weight:700; margin-bottom:3px; }}
-  .intent-bar {{ background:linear-gradient(90deg,rgba(99,102,241,.2),rgba(16,185,129,.12)); border:1px solid rgba(129,140,248,.5); border-radius:12px; padding:12px 16px; margin-bottom:16px; display:flex; flex-wrap:wrap; align-items:center; gap:12px; }}
-  .intent-bar label {{ font-weight:800; font-size:.88rem; color:#e0e7ff; }}
-  .intent-bar select {{ background:#0f172a; color:#f8fafc; border:1px solid #818cf8; border-radius:8px; padding:7px 12px; font-size:.86rem; font-weight:700; }}
-  .intent-desc {{ font-size:.8rem; color:#cbd5e1; }}
-  .stats-row {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:10px; margin-bottom:16px; }}
-  .stat-card {{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:11px 12px; text-align:center; cursor:pointer; }}
-  .stat-card:hover {{ border-color:#64748b; }} .stat-num {{ font-size:1.4rem; font-weight:800; }}
-  .stat-lbl {{ font-size:.72rem; color:var(--muted); text-transform:uppercase; }}
-  .c-apex {{ color:var(--apex); }} .c-gold {{ color:var(--gold); }} .c-good {{ color:var(--good); }}
-  .c-caut {{ color:var(--caut); }} .c-avoid {{ color:var(--avoid); }} .c-ovr {{ color:var(--ovr); }}
-  .apex-panel {{ background:linear-gradient(135deg,rgba(245,158,11,.12),rgba(16,185,129,.08)); border:1px solid rgba(250,204,21,.45); border-radius:14px; padding:16px 18px; margin-bottom:16px; }}
-  .apex-panel h2 {{ margin:0 0 10px; font-size:1.02rem; color:var(--apex); }}
-  .apex-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:12px; }}
-  .apex-card {{ background:rgba(15,23,42,.82); border:1px solid rgba(250,204,21,.35); border-radius:11px; padding:12px 14px; cursor:pointer; }}
-  .apex-top {{ display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:6px; }}
-  .apex-date {{ font-weight:700; color:#fef08a; font-size:.88rem; }}
-  .apex-scores {{ font-size:.74rem; font-weight:700; background:rgba(250,204,21,.18); color:#fde047; padding:2px 8px; border-radius:999px; }}
-  .apex-time {{ font-size:.92rem; margin-bottom:4px; }} .apex-meta,.apex-v4 {{ font-size:.79rem; color:#cbd5e1; margin-bottom:3px; }}
-  .apex-v5 {{ font-size:.76rem; color:#c7d2fe; margin-bottom:3px; font-weight:600; }}
-  .apex-hi {{ font-size:.77rem; color:#6ee7b7; margin-top:4px; }} .apex-doms {{ font-size:.73rem; color:#93c5fd; margin-top:4px; font-weight:600; }}
-  details.lb-drawer {{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 16px; margin-bottom:16px; }}
-  details.lb-drawer summary {{ cursor:pointer; font-weight:700; font-size:.92rem; }}
-  table.lb-tbl {{ width:100%; border-collapse:collapse; margin-top:10px; font-size:.8rem; }}
-  table.lb-tbl th {{ text-align:left; font-size:.69rem; text-transform:uppercase; color:var(--muted); padding:6px 8px; border-bottom:1px solid var(--border); }}
-  table.lb-tbl td {{ padding:7px 8px; border-bottom:1px solid rgba(51,65,85,.5); }}
-  .controls {{ position:sticky; top:0; z-index:20; background:rgba(15,23,42,.96); border:1px solid var(--border); border-radius:12px; padding:11px 14px; margin-bottom:18px; display:flex; flex-wrap:wrap; gap:9px; align-items:center; }}
-  .ctrl-group {{ display:flex; align-items:center; gap:5px; font-size:.8rem; }}
-  .ctrl-group label {{ color:var(--muted); font-weight:600; font-size:.72rem; text-transform:uppercase; }}
-  select, button.btn {{ background:#1e293b; color:var(--text); border:1px solid #475569; border-radius:8px; padding:6px 9px; font-size:.8rem; cursor:pointer; }}
-  button.btn.active {{ background:#312e81; border-color:#818cf8; color:#e0e7ff; }}
-  .vis-count {{ margin-left:auto; font-size:.78rem; color:var(--muted); font-weight:600; }}
-  .day-card {{ background:var(--card); border:1px solid var(--border); border-radius:14px; margin-bottom:16px; overflow:hidden; }}
-  .day-hdr {{ background:var(--card2); padding:12px 16px; border-bottom:1px solid var(--border); }}
-  .day-title-row {{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }}
-  .day-hdr h3 {{ margin:0 0 4px; font-size:1.05rem; }} .vara-tag {{ font-size:.74rem; background:#334155; color:#cbd5e1; padding:2px 7px; border-radius:6px; margin-left:6px; }}
-  .day-sub {{ font-size:.8rem; color:var(--muted); }}
-  .alert-bar {{ margin-top:7px; padding:6px 10px; border-radius:8px; background:rgba(245,158,11,.12); border:1px solid rgba(251,191,36,.35); font-size:.75rem; color:#fde68a; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }}
-  .alert-chip {{ background:rgba(15,23,42,.7); padding:2px 7px; border-radius:5px; font-weight:700; color:#fef08a; }}
-  .excl-bar {{ margin-top:8px; padding-top:7px; border-top:1px dashed #334155; display:flex; flex-wrap:wrap; gap:12px; font-size:.74rem; color:#94a3b8; }}
-  .y-good {{ color:#34d399; font-weight:600; }} .y-bad {{ color:#fbbf24; font-weight:600; }} .y-veto {{ color:#fb7185; font-weight:700; }}
-  .hdr-pill {{ display:inline-block; padding:3px 10px; border-radius:999px; font-size:.75rem; font-weight:700; }}
-  .pill-apex {{ background:rgba(250,204,21,.2); color:#fde047; border:1px solid rgba(250,204,21,.5); }}
-  .pill-gold {{ background:var(--gold-bg); color:var(--gold); border:1px solid rgba(245,158,11,.45); }}
-  .pill-good {{ background:var(--good-bg); color:var(--good); border:1px solid rgba(16,185,129,.4); }}
-  .pill-muted {{ background:#334155; color:#94a3b8; }}
-  .tbl-wrap {{ overflow-x:auto; }} table.slot-tbl {{ width:100%; border-collapse:collapse; font-size:.82rem; }}
-  table.slot-tbl th {{ text-align:left; font-size:.7rem; text-transform:uppercase; color:var(--muted); background:rgba(15,23,42,.5); padding:8px 11px; border-bottom:1px solid var(--border); }}
-  table.slot-tbl td {{ padding:10px 11px; border-bottom:1px solid rgba(51,65,85,.6); vertical-align:top; }}
-  .tier-gold-row {{ background:rgba(245,158,11,.06); }} .tier-avoid-row {{ background:rgba(244,63,94,.035); }}
-  .night-row {{ display:none; opacity:.88; }} body.show-night .night-row {{ display:table-row; }}
-  .time-main {{ font-weight:700; font-size:.9rem; color:#f8fafc; }} .time-sub {{ font-size:.77rem; color:#cbd5e1; margin-top:2px; }}
-  .slot-alert {{ margin-top:4px; font-size:.7rem; color:#fde047; font-weight:700; }}
-  .sav-badge,.sav-mini {{ display:inline-block; padding:1px 6px; border-radius:5px; font-size:.69rem; font-weight:700; margin-left:3px; }}
-  .sav-super {{ background:rgba(16,185,129,.25); color:#6ee7b7; border:1px solid rgba(16,185,129,.5); }}
-  .sav-high {{ background:rgba(56,189,248,.2); color:#7dd3fc; border:1px solid rgba(56,189,248,.4); }}
-  .sav-mid {{ background:#334155; color:#cbd5e1; }} .sav-low {{ background:rgba(244,63,94,.16); color:#fda4af; }}
-  .ribbons {{ margin-top:5px; display:flex; flex-wrap:wrap; gap:4px; }}
-  .ribbon {{ font-size:.66rem; font-weight:800; padding:2px 6px; border-radius:5px; }}
-  .rib-apex {{ background:linear-gradient(90deg,#f59e0b,#eab308); color:#0f172a; }}
-  .rib-ovr {{ background:rgba(192,132,252,.22); color:#e9d5ff; border:1px solid rgba(192,132,252,.5); }}
-  .rib-best {{ background:rgba(16,185,129,.22); color:#6ee7b7; border:1px solid rgba(16,185,129,.5); }}
-  .rib-night {{ background:#334155; color:#cbd5e1; }}
-  .hora-pill {{ display:inline-block; padding:2px 8px; border-radius:6px; font-size:.77rem; }}
-  .hp-top {{ background:rgba(16,185,129,.2); color:#6ee7b7; border:1px solid rgba(16,185,129,.45); }}
-  .hp-mid {{ background:rgba(99,102,241,.2); color:#c7d2fe; border:1px solid rgba(99,102,241,.4); }}
-  .hp-low {{ background:rgba(148,163,184,.14); color:#cbd5e1; border:1px solid #475569; }}
-  .rank-badge {{ display:inline-block; background:#312e81; color:#e0e7ff; border:1px solid #6366f1; padding:1px 7px; border-radius:6px; font-size:.72rem; font-weight:800; }}
-  .mrank-sub {{ font-size:.76rem; color:#e2e8f0; margin-top:2px; }} .intent-why {{ font-size:.7rem; color:#93c5fd; margin-top:3px; }}
-  .tier-pill {{ display:inline-block; padding:2px 8px; border-radius:999px; font-size:.71rem; font-weight:800; text-transform:uppercase; }}
-  .tier-gold {{ background:var(--gold-bg); color:var(--gold); border:1px solid rgba(245,158,11,.5); }}
-  .tier-good {{ background:var(--good-bg); color:var(--good); border:1px solid rgba(16,185,129,.45); }}
-  .tier-caution {{ background:var(--caut-bg); color:var(--caut); border:1px solid rgba(56,189,248,.4); }}
-  .tier-avoid {{ background:var(--avoid-bg); color:var(--avoid); border:1px solid rgba(244,63,94,.45); }}
-  .mini-bk {{ font-size:.7rem; color:var(--muted); margin-top:2px; }} .veto-line {{ margin-top:4px; font-size:.72rem; color:#fda4af; font-weight:600; }}
-  .v4-pill {{ display:inline-block; padding:2px 7px; border-radius:6px; font-size:.71rem; font-weight:800; }}
-  .v4-strong {{ background:rgba(16,185,129,.22); color:#6ee7b7; border:1px solid rgba(16,185,129,.5); }}
-  .v4-solid {{ background:rgba(99,102,241,.22); color:#c7d2fe; border:1px solid rgba(99,102,241,.45); }}
-  .v4-mixed {{ background:rgba(148,163,184,.16); color:#cbd5e1; border:1px solid #475569; }}
-  .v5-row {{ display:flex; flex-wrap:wrap; gap:4px; margin-bottom:4px; }}
-  .v5-chip {{ font-size:.68rem; font-weight:700; padding:1px 6px; border-radius:5px; }}
-  .v5-hi {{ background:rgba(16,185,129,.22); color:#6ee7b7; border:1px solid rgba(16,185,129,.45); }}
-  .v5-mid {{ background:rgba(99,102,241,.2); color:#c7d2fe; border:1px solid rgba(99,102,241,.4); }}
-  .v5-lo {{ background:rgba(244,63,94,.16); color:#fda4af; border:1px solid rgba(244,63,94,.35); }}
-  .hk-line {{ font-size:.76rem; color:#e2e8f0; margin-top:3px; }} .boost-row {{ display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }}
-  .chip {{ font-size:.67rem; font-weight:700; padding:1px 6px; border-radius:5px; }}
-  .chip-jup {{ background:rgba(250,204,21,.16); color:#fde047; }} .chip-abh {{ background:rgba(251,146,60,.2); color:#fdba74; }}
-  .chip-dasa {{ background:rgba(168,85,247,.22); color:#e9d5ff; }} .chip-yk {{ background:rgba(45,212,191,.18); color:#5eead4; }}
-  .v4-hi {{ font-size:.75rem; color:#6ee7b7; margin-bottom:2px; }} .v4-ca {{ font-size:.74rem; color:#fca5a5; margin-bottom:3px; }}
-  .panch-mini {{ font-size:.76rem; color:#cbd5e1; margin-top:2px; }}
-  .chart-detail {{ display:none; font-size:.69rem; color:#94a3b8; margin-top:4px; padding-top:4px; border-top:1px dotted #334155; font-family:ui-monospace,Menlo,monospace; }}
-  body.show-charts .chart-detail {{ display:block; }}
-  .dom-wrap {{ display:flex; flex-wrap:wrap; gap:4px; }}
-  .dom-chip {{ font-size:.69rem; font-weight:700; padding:2px 7px; border-radius:6px; background:#334155; color:#e2e8f0; }}
-  .dom-career {{ background:rgba(99,102,241,.25); color:#c7d2fe; }} .dom-wealth {{ background:rgba(245,158,11,.22); color:#fde68a; }}
-  .dom-property {{ background:rgba(16,185,129,.22); color:#a7f3d0; }} .dom-partnerships {{ background:rgba(236,72,153,.22); color:#fbcfe8; }}
-  .dom-action {{ background:rgba(249,115,22,.22); color:#fed7aa; }} .dom-learning {{ background:rgba(56,189,248,.22); color:#bae6fd; }}
-  .dom-vehicles {{ background:rgba(148,163,184,.25); color:#f1f5f9; }} .dom-sadhana {{ background:rgba(168,85,247,.22); color:#e9d5ff; }}
-  .muted {{ color:var(--muted); }} .empty-msg {{ text-align:center; color:var(--muted); padding:16px; }}
-</style>
-</head>
-<body>
-<div class="wrap">
-  <header class="hero">
-    <h1>{esc(range_title)} Personal Muhurta Calendar — V5 Live Vargas &amp; Intent Engine ({esc(city)})</h1>
-    <div class="hero-sub">Engine: <strong>{esc(result['backend_label'])}</strong> · Verified JHora Varga Formulas: D2 (Uma Shambhu) · D4 · D9 · D10 (5–8) + Sensitive Natal Transit Alerts.</div>
-    <div class="profile-grid">
-      <div class="prof-box"><div class="prof-lbl">Natal Anchor &amp; Sensitive Points</div><strong>Kanya Lagna</strong> (20°30' Vi) · <strong>Simha Moon</strong> (14°01' Le)<br>BB: <strong>5°02' Cn</strong> · SL: <strong>9°00' Li</strong> · VL: <strong>20°30' Aq</strong> · IL: <strong>14°01' Cp</strong></div>
-      <div class="prof-box"><div class="prof-lbl">Ashtakavarga Peak Signs (SAV / 337)</div>Peak: <strong>Ge 44 · Cn 33 · Vi 30 · Aq 29</strong><br>Good: Ta 28, Sc/Cp 27, Ar 26 · Low: Le/Li/Sg 24, <strong>Pi 21</strong></div>
-      <div class="prof-box"><div class="prof-lbl">Natal Divisional Lagnas (V5 Resonance)</div><strong>D9 / D10 / D3:</strong> Karka (Cn) · <strong>D2 (US):</strong> Kumbha (Aq)<br><strong>D4 / D24:</strong> Meena (Pi) · <strong>D16:</strong> Vrishabha (Ta)</div>
-      <div class="prof-box"><div class="prof-lbl">Active Dasas ({esc(range_title)})</div>Vimsottari: <strong>{esc(vim_str)}</strong> · Ashtottari: <strong>{esc(ash_str)}</strong><br>Moola: <strong>{esc(moo_str)}</strong> · Sudasa: <strong>{esc(sud_str)}</strong></div>
-    </div>
-  </header>
-  <section class="intent-bar">
-    <label for="fIntent">🎯 What are you doing today?</label>
-    <select id="fIntent" onchange="applyIntent()">{intent_opts}</select>
-    <span class="intent-desc" id="intentDesc">{esc(INTENT_META[def_intent]['tattva'])} — {esc(INTENT_META[def_intent]['desc'])}</span>
-  </section>
-  <section class="stats-row">
-    <div class="stat-card" onclick="quickFilter('APEX')"><div class="stat-num c-apex">{stats['Apex']}</div><div class="stat-lbl">🏆 Prime Apex</div></div>
-    <div class="stat-card" onclick="quickFilter('Gold')"><div class="stat-num c-gold">{stats['Gold']}</div><div class="stat-lbl">Gold Hora</div></div>
-    <div class="stat-card" onclick="quickFilter('Good')"><div class="stat-num c-good">{stats['Good']}</div><div class="stat-lbl">Good Hora</div></div>
-    <div class="stat-card" onclick="quickFilter('Caution')"><div class="stat-num c-caut">{stats['Caution']}</div><div class="stat-lbl">Caution</div></div>
-    <div class="stat-card" onclick="quickFilter('Avoid')"><div class="stat-num c-avoid">{stats['Avoid']}</div><div class="stat-lbl">Avoid</div></div>
-    <div class="stat-card" onclick="quickFilter('OVERRIDE')"><div class="stat-num c-ovr">{stats['Override']}</div><div class="stat-lbl">⚡ Overrides</div></div>
-    <div class="stat-card" onclick="quickBoost('transit')"><div class="stat-num c-apex">{stats['alert_days']}</div><div class="stat-lbl">⚡ Transit Alert Days</div></div>
-    <div class="stat-card" onclick="quickFilter('ALL')"><div class="stat-num">{stats['waking']}</div><div class="stat-lbl">Waking (+{stats['night']} Nt)</div></div>
-  </section>
-  {apex_section}
-  <details class="lb-drawer">
-    <summary>🏅 Top {top_n} Ranked Waking Hora Windows — {esc(range_title)} ({esc(INTENT_META[def_intent]['label'])})</summary>
-    <div class="tbl-wrap"><table class="lb-tbl"><thead><tr><th>Rank</th><th>Date</th><th>Time</th><th>Rising Lagna</th><th>Hora</th><th>Live V5 (D9·D10)</th><th>Tier</th><th>Total (/25)</th></tr></thead><tbody>{''.join(lb_rows_html)}</tbody></table></div>
-  </details>
-  <div class="controls">
-    <div class="ctrl-group"><label for="fTier">Tier</label><select id="fTier" onchange="applyFilters()"><option value="ALL">All Tiers</option><option value="APEX">🏆 Prime Apex</option><option value="Gold">Gold</option><option value="GOLD_GOOD">Gold + Good</option><option value="Good">Good</option><option value="Caution">Caution</option><option value="Avoid">Avoid</option><option value="OVERRIDE">⚡ Overrides</option></select></div>
-    <div class="ctrl-group"><label for="fHora">Hora</label><select id="fHora" onchange="applyFilters()"><option value="ALL">All 7 Horas</option><option value="DASA">⚡ Active Dasa</option><option value="YK">★ Yogakaraka</option><option value="Mars">Mars</option><option value="Saturn">Saturn</option><option value="Mercury">Mercury</option><option value="Venus">Venus</option><option value="Sun">Sun</option><option value="Moon">Moon</option><option value="Jupiter">Jupiter</option></select></div>
-    <div class="ctrl-group"><label for="fV4">V4</label><select id="fV4" onchange="applyFilters()"><option value="ALL">All Charts</option><option value="Strong">Strong (8–10)</option><option value="Solid">Solid (5–7)</option><option value="Mixed">Mixed (0–4)</option></select></div>
-    <div class="ctrl-group"><label for="fDom">Domain</label><select id="fDom" onchange="applyFilters()"><option value="ALL">All Domains</option><option value="career">Career (D10)</option><option value="wealth">Wealth (D2)</option><option value="property">Property (D4)</option><option value="partnerships">Partnerships (D9)</option><option value="action">Action (D3)</option><option value="learning">Learning (D24)</option><option value="vehicles">Vehicles (D16)</option><option value="sadhana">Sadhana (D20)</option></select></div>
-    <div class="ctrl-group"><label for="fBoost">Booster</label><select id="fBoost" onchange="applyFilters()"><option value="ALL">Any</option><option value="jup">♃ Jup→Lag</option><option value="abhijit">☀ Abhijit</option><option value="highsav">SAV ≥ 29</option><option value="transit">⚡ Sensitive Transit</option></select></div>
-    <div class="ctrl-group"><label for="fSort">Order</label><select id="fSort" onchange="applySort()"><option value="chrono">Chronological</option><option value="rank">Best Ranked First</option></select></div>
-    <button class="btn" id="btnNight" onclick="toggleNight()">🌙 Late Night</button>
-    <button class="btn" id="btnCharts" onclick="toggleCharts()">🗺 D1 &amp; V5 Charts</button>
-    <button class="btn" onclick="resetFilters()">↺ Reset</button>
-    <button class="btn" onclick="window.print()">🖨 Print</button>
-    <div class="vis-count" id="visCount"></div>
-  </div>
-  <main>{''.join(day_blocks_html)}</main>
-</div>
-<script>
-const INTENT_META = {intent_meta_json};
-function getIntentScore(row, intent) {{ return parseFloat(row.getAttribute('data-isc-' + intent) || '0'); }}
-function applyIntent() {{
-  const intent = document.getElementById('fIntent').value;
-  const meta = INTENT_META[intent];
-  document.getElementById('intentDesc').textContent = meta.tattva + ' — ' + meta.desc;
-  const tierOrd = {{ Gold:4, Good:3, Caution:2, Avoid:1 }};
-  document.querySelectorAll('.day-card').forEach(card => {{
-    const rows = Array.from(card.querySelectorAll('.slot-row'));
-    const wakes = rows.filter(r => r.dataset.night !== '1');
-    wakes.sort((a, b) => {{
-      const ta = tierOrd[a.dataset.tier] || 0, tb = tierOrd[b.dataset.tier] || 0;
-      if (intent !== 'sadhana_study' && ta !== tb) return tb - ta;
-      const sa = getIntentScore(a, intent), sb = getIntentScore(b, intent);
-      if (sb !== sa) return sb - sa;
-      return Number(b.dataset.dur) - Number(a.dataset.dur);
-    }});
-    wakes.forEach((r, idx) => {{
-      r.dataset.curRank = idx + 1;
-      const rb = r.querySelector('.rank-badge');
-      if (rb) rb.textContent = '#' + (idx + 1) + ' Day';
-    }});
-    rows.forEach(r => {{
-      const iv = r.querySelector('.isc-val'); if (iv) iv.textContent = getIntentScore(r, intent).toFixed(1);
-      const iw = r.querySelector('.intent-why'); if (iw) iw.textContent = r.getAttribute('data-iwhy-' + intent) || '';
-    }});
-  }});
-  applySort();
-}}
-function applySort() {{
-  const mode = document.getElementById('fSort').value, intent = document.getElementById('fIntent').value;
-  document.querySelectorAll('.day-card tbody').forEach(tb => {{
-    const rs = Array.from(tb.querySelectorAll('.slot-row'));
-    rs.sort((a, b) => {{
-      if (mode === 'rank') {{
-        const na = a.dataset.night === '1' ? 1 : 0, nb = b.dataset.night === '1' ? 1 : 0;
-        if (na !== nb) return na - nb;
-        return na === 0 ? Number(a.dataset.curRank || 999) - Number(b.dataset.curRank || 999) : getIntentScore(b, intent) - getIntentScore(a, intent);
-      }}
-      return Number(a.dataset.chrono) - Number(b.dataset.chrono);
-    }});
-    rs.forEach(r => tb.appendChild(r));
-  }});
-}}
-function applyFilters() {{
-  const t=document.getElementById('fTier').value, h=document.getElementById('fHora').value, v=document.getElementById('fV4').value, d=document.getElementById('fDom').value, b=document.getElementById('fBoost').value, sn=document.body.classList.contains('show-night');
-  let vs=0, vd=0;
-  document.querySelectorAll('.day-card').forEach(c => {{
-    let dh=false;
-    c.querySelectorAll('.slot-row').forEach(r => {{
-      let ok = !(r.dataset.night==='1' && !sn);
-      if (ok && t!=='ALL') {{ if(t==='APEX')ok=r.dataset.apex==='1'; else if(t==='OVERRIDE')ok=r.dataset.override==='1'; else if(t==='GOLD_GOOD')ok=(r.dataset.tier==='Gold'||r.dataset.tier==='Good'); else ok=r.dataset.tier===t; }}
-      if (ok && h!=='ALL') {{ if(h==='DASA')ok=r.dataset.dasa==='1'; else if(h==='YK')ok=r.dataset.yk==='1'; else ok=r.dataset.hora===h; }}
-      if (ok && v!=='ALL') ok = r.dataset.v4tier===v;
-      if (ok && d!=='ALL') ok = r.dataset.domains.split(' ').includes(d);
-      if (ok && b!=='ALL') ok = r.dataset.boosts.split(' ').includes(b);
-      r.style.display = ok ? 'table-row' : 'none';
-      if (ok) {{ dh=true; vs++; }}
-    }});
-    c.style.display = dh ? 'block' : 'none';
-    if (dh) vd++;
-  }});
-  document.getElementById('visCount').textContent = `Showing ${{vs}} slots across ${{vd}} days`;
-}}
-function quickFilter(v) {{ document.getElementById('fTier').value=v; document.getElementById('fHora').value='ALL'; document.getElementById('fV4').value='ALL'; document.getElementById('fDom').value='ALL'; document.getElementById('fBoost').value='ALL'; applyFilters(); }}
-function quickBoost(v) {{ document.getElementById('fTier').value='ALL'; document.getElementById('fHora').value='ALL'; document.getElementById('fV4').value='ALL'; document.getElementById('fDom').value='ALL'; document.getElementById('fBoost').value=v; applyFilters(); }}
-function toggleNight() {{ document.body.classList.toggle('show-night'); document.getElementById('btnNight').classList.toggle('active'); applyFilters(); }}
-function toggleCharts() {{ document.body.classList.toggle('show-charts'); document.getElementById('btnCharts').classList.toggle('active'); }}
-function resetFilters() {{ document.getElementById('fTier').value='ALL'; document.getElementById('fHora').value='ALL'; document.getElementById('fV4').value='ALL'; document.getElementById('fDom').value='ALL'; document.getElementById('fBoost').value='ALL'; document.getElementById('fSort').value='chrono'; applySort(); if(document.body.classList.contains('show-night')) toggleNight(); applyFilters(); }}
-function jumpToDay(iso) {{ resetFilters(); const el=document.getElementById('day-'+iso); if(el) el.scrollIntoView({{behavior:'smooth',block:'start'}}); }}
-applyIntent(); applyFilters();
-</script>
-</body>
-</html>"""
 
 
 def _ics_escape(s: str) -> str:
@@ -1514,184 +1176,90 @@ def _ics_fold(line: str) -> str:
 
 
 def render_ics(result: dict, tz_name: str, tz_offset_hours: float, ics_filter: str = 'top1_and_gold') -> Tuple[str, int]:
-    sd, intent = result['start_date'], result['default_intent']
+    sd = result['start_date']
     tz_delta = dt.timedelta(hours=tz_offset_hours)
     stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
-
     selected = []
     for d in result['days']:
         w_slots = [s for s in d['slots'] if not s['is_night']]
         has_gold = any(s['tier'] == 'Gold' for s in w_slots)
         for s in w_slots:
-            keep = (
-                s['is_apex'] if ics_filter == 'apex' else
-                (s['tier'] == 'Gold') if ics_filter == 'gold' else
-                (s['tier'] in ('Gold', 'Good')) if ics_filter == 'gold_good' else
-                (s['is_apex'] or s['tier'] == 'Gold' or (not has_gold and s['tier'] == 'Good' and s['day_rank'] == 1))
-            )
+            keep = (s['is_apex'] if ics_filter == 'apex' else (s['tier'] == 'Gold') if ics_filter == 'gold'
+                    else (s['tier'] in ('Gold', 'Good')) if ics_filter == 'gold_good'
+                    else (s['is_apex'] or s['tier'] == 'Gold' or (not has_gold and s['tier'] == 'Good' and s['day_rank'] == 1)))
             if keep: selected.append(s)
-
-    lines = [
-        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Personal Muhurta Engine V5//Pushya Paksha//EN",
-        "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
-        f"X-WR-CALNAME:Muhurta V5 ({INTENT_META[intent]['short']} · {sd.strftime('%b %Y')})",
-        f"X-WR-TIMEZONE:{tz_name}",
-    ]
-
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Personal Muhurta Engine V6//PVR Pushya Paksha//EN",
+             "CALSCALE:GREGORIAN", "METHOD:PUBLISH", f"X-WR-CALNAME:Muhurta PVR V6 ({sd.strftime('%b %Y')})", f"X-WR-TIMEZONE:{tz_name}"]
     for s in selected:
-        start_local = dt.datetime(sd.year, sd.month, sd.day) + dt.timedelta(minutes=round(s['start_abs']))
-        end_local = dt.datetime(sd.year, sd.month, sd.day) + dt.timedelta(minutes=round(s['end_abs']))
-        start_utc = (start_local - tz_delta).strftime('%Y%m%dT%H%M%SZ')
-        end_utc = (end_local - tz_delta).strftime('%Y%m%dT%H%M%SZ')
-
-        prefix = "🏆 APEX" if s['is_apex'] else ("★ GOLD" if s['tier'] == 'Gold' else "✓ #1 GOOD")
-        top_doms = "/".join(lbl.split(' ')[0] for _, lbl in s['domains'][:2]) or "General"
-        summary = f"{prefix} #{s['period_rank']} · {s['lagna_short']}(SAV {s['sav']}) · {s['hora_lord']} Hora [{s['active_score']:.1f}/25] — {top_doms}"
-
-        v5_line = " | ".join(f"{vk}:{s['v5_map'][vk]['lagna']}({s['v5_map'][vk]['score']}/5)" for vk in ('D9', 'D10', 'D2', 'D4'))
-        desc_parts = [
-            f"Intent ({INTENT_META[intent]['label']}): {s['active_score']:.1f}/25 (V3 {s['v3']}/10 {s['tier']} | V4 {s['v4']}/10 {s['v4_tier']})",
-            f"Live V5 Vargas: {v5_line}",
-            f"Rank: #{s['day_rank']} Today | #{s['period_rank']} Period",
-            f"Rising Lagna: {s['lagna_name']} (SAV {s['sav']})",
-            f"Hora: {s['hora_lord']} ({s['hora_num_lbl']}, H{s['hora_h']} · {s['hora_note']}) | Karana: {s['kar']} ({s['klord']})",
-            f"Panchanga: {s['tithi_short']} ({s['t_role']}) | {s['nak_full']} ({s['ta_lbl']}) | Yoga: {s['yoga']} | Moon: {s['moon_short']} ({s['c_lbl']}, BAV {s['mo_bav']})",
-        ]
-        if s['intents'][intent]['why']: desc_parts.append(f"Intent Adjustments: {' · '.join(s['intents'][intent]['why'])}")
-        if s['alerts']: desc_parts.append(f"Sensitive Transits: {' · '.join(a['text'] for a in s['alerts'])}")
-        if s['hi']: desc_parts.append(f"Highlights: {' · '.join(s['hi'])}")
-        if s['ca']: desc_parts.append(f"Watch: {' · '.join(s['ca'])}")
-        desc_parts.append(f"Live D1 ({s['lagna_short']}): {s['chart_summary']}")
-
-        uid = f"muhurta-v5-{s['date_iso']}-{int(round(s['start_abs']))}-{s['lagna_short']}@personal-panchanga"
-        lines.extend([
-            "BEGIN:VEVENT", f"UID:{uid}", f"DTSTAMP:{stamp}", f"DTSTART:{start_utc}", f"DTEND:{end_utc}",
-            _ics_fold(f"SUMMARY:{_ics_escape(summary)}"),
-            _ics_fold(f"DESCRIPTION:{_ics_escape(chr(10).join(desc_parts))}"),
-            "END:VEVENT",
-        ])
-
+        st_u = (dt.datetime(sd.year, sd.month, sd.day) + dt.timedelta(minutes=round(s['start_abs'])) - tz_delta).strftime('%Y%m%dT%H%M%SZ')
+        en_u = (dt.datetime(sd.year, sd.month, sd.day) + dt.timedelta(minutes=round(s['end_abs'])) - tz_delta).strftime('%Y%m%dT%H%M%SZ')
+        pre = "🏆 APEX" if s['is_apex'] else ("★ GOLD" if s['tier'] == 'Gold' else "✓ #1 GOOD")
+        sp_txt = "/".join(f"{sp['varga']} {sp['short']}" for sp in s['spotlights'][:2]) or "General"
+        summary = f"{pre} #{s['period_rank']} · {s['lagna_short']}(SAV {s['sav']}) · {s['hora_lord']} Hora [{s['pvr_score']:.1f}/20] — {sp_txt}"
+        snipers = [f"  {VARGA_DOMAIN_META[vk]['icon']} {vk} {VARGA_DOMAIN_META[vk]['short']}: {s['vargas'][vk]['best_score']:.1f}/5 ({s['vargas'][vk]['best_lagna']} · {s['vargas'][vk]['best_time']})"
+                   for vk in ACTION_VARGAS if s['vargas'][vk]['best_score'] >= 3.5]
+        desc = [f"PVR Score: {s['pvr_score']:.1f}/20 (Panchanga {s['panch_score']:.1f}/8 | D1+Hora {s['d1_score']:.1f}/12 | {s['tier']})",
+                f"Rising Lagna: {s['lagna_name']} (SAV {s['sav']}) | Equal Hora: {s['hora_lord']} ({s['hora_num_lbl']}, H{s['hora_h']})",
+                f"Panchanga: {s['tithi_short']} ({s['t_role']}) | {s['nak_full']} ({s['ta_lbl']}) | Yoga: {s['yoga']} | Karana: {s['kar']} ({s['klord']})"]
+        if snipers: desc.append("Best Sub-Windows:\n" + "\n".join(snipers))
+        if s['alerts']: desc.append("Transits: " + " · ".join(a['text'] for a in s['alerts']))
+        if s['cond_flags']: desc.append("Conditions: " + " · ".join(s['cond_flags']))
+        lines.extend(["BEGIN:VEVENT", f"UID:muhurta-v6-{s['date_iso']}-{int(round(s['start_abs']))}-{s['lagna_short']}@panchanga",
+                      f"DTSTAMP:{stamp}", f"DTSTART:{st_u}", f"DTEND:{en_u}",
+                      _ics_fold(f"SUMMARY:{_ics_escape(summary)}"), _ics_fold(f"DESCRIPTION:{_ics_escape(chr(10).join(desc))}"), "END:VEVENT"])
     lines.append("END:VCALENDAR")
     return "\r\n".join(lines) + "\r\n", len(selected)
 
 
 def run_self_test(profile: dict) -> bool:
-    key_map = {
-        'Lagna': 'Lagna', 'Sun': 'Sun - AK', 'Moon': 'Moon', 'Mars': 'Mars - PiK',
-        'Mercury': 'Mercury - AmK/DK', 'Jupiter': 'Jupiter - BK', 'Venus': 'Venus - PK',
-        'Saturn': 'Saturn - MK', 'Rahu': 'Rahu - GK', 'Ketu': 'Ketu'
-    }
-    lons = {p: profile['sensitive_points'][k]['lon'] for p, k in key_map.items()}
+    km = {'Lagna': 'Lagna', 'Sun': 'Sun - AK', 'Moon': 'Moon', 'Mars': 'Mars - PiK', 'Mercury': 'Mercury - AmK/DK',
+          'Jupiter': 'Jupiter - BK', 'Venus': 'Venus - PK', 'Saturn': 'Saturn - MK', 'Rahu': 'Rahu - GK', 'Ketu': 'Ketu'}
+    lons = {p: profile['sensitive_points'][k]['lon'] for p, k in km.items()}
     methods = profile.get('varga_methods', {})
-    all_ok = True
-    print("=== V5 Divisional Chart Self-Test vs natal_profile.json ===")
-    for varga in ('D2', 'D4', 'D9', 'D10'):
-        hits = 0
-        for p, lon in lons.items():
-            got = RASHI_SHORT[calc_varga_rashi(lon, varga, methods)]
-            exp = profile['vargas_16'][varga][p]
-            if got == exp: hits += 1
-            else: all_ok = False; print(f"  FAIL {varga} {p}: got {got}, expected {exp}")
-        print(f"  {varga:3s} ({methods.get(varga, 'PARASHARA'):11s}): {hits}/10 exact matches")
-
+    ok = True
+    print("=== V6 8-Chart Divisional Self-Test vs natal_profile.json ===")
+    for vk in ('D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D16'):
+        hits = sum(1 for p, lon in lons.items() if RASHI_SHORT[calc_varga_rashi(lon, vk, methods)] == profile['vargas_16'][vk][p])
+        if hits != 10: ok = False
+        print(f"  {vk:3s} ({methods.get(vk, 'DEFAULT'):11s}): {hits}/10 exact matches")
     scorer = MuhurtaScorerV5(profile)
-    full_v5 = {v: scorer.audit_live_varga(v, lons, full_planets=True) for v in ('D9', 'D10', 'D2', 'D4')}
-    print("  Full 9-planet V5 audit:", {k: f"{v['lagna']} {v['score']}/5 ({','.join(v['notes'])})" for k, v in full_v5.items()})
-    test_lons = dict(lons); test_lons['Jupiter'] = 95.5
-    alerts = scorer.check_sensitive_transits(test_lons, full_planets=True)
-    print("  Sensitive transit alert check:", [a['text'] for a in alerts])
-    return all_ok
-
-
-def verify_against_jhora(tsv_path: str, profile: dict, ayanamsa: str = 'TRUE_PUSHYA') -> None:
-    jhora_data = JHoraTSVBackend(tsv_path).build_range()
-    loc = profile['default_location']
-    swe_data = SwissEphBackend(loc['lat'], loc['lon'], loc['tz_offset_hours'], ayanamsa).build_range(
-        jhora_data['start_date'], jhora_data['end_date']
-    )
-    sr_diffs, ti_diffs, nk_diffs = [], [], []
-    yoga_mismatches = 0
-    for jd_day, sw_day in zip(jhora_data['days'], swe_data['days']):
-        sr_diffs.append(abs(sw_day['sr'] - jd_day['sr']))
-        ti_diffs.append(abs(sw_day['tithi_sr_end'] - jd_day['tithi_sr_end']))
-        nk_diffs.append(abs(sw_day['nak_sr_end'] - jd_day['nak_sr_end']))
-        if sw_day['yoga'] != jd_day['yoga']: yoga_mismatches += 1
-    print(f"Verified {len(jhora_data['days'])} days ({jhora_data['start_date']} to {jhora_data['end_date']}) with {ayanamsa}:")
-    print(f"  Sunrise max delta     : {max(sr_diffs):.2f} min (avg {sum(sr_diffs)/len(sr_diffs):.2f} min)")
-    print(f"  Tithi end max delta   : {max(ti_diffs):.2f} min (avg {sum(ti_diffs)/len(ti_diffs):.2f} min)")
-    print(f"  Nakshatra end max dlt : {max(nk_diffs):.2f} min (avg {sum(nk_diffs)/len(nk_diffs):.2f} min)")
-    print(f"  Sunrise Yoga mismatch : {yoga_mismatches} days")
+    cond = compute_planetary_conditions(lons)
+    d1_lr = calc_varga_rashi(lons['Lagna'], 'D1', methods)
+    d1_ph = {p: sign_house(calc_varga_rashi(lons[p], 'D1', methods), d1_lr) for p in PLANETS_9}
+    pl = {'hora': 'Mercury', 'vara': 'Mars', 'tithi': 'Jupiter', 'nak': 'Venus', 'karana': 'Sun'}
+    sample = {vk: scorer.audit_live_varga_deep(vk, lons, cond, True, d1_lr, d1_ph, 11, 'Bava', pl) for vk in ACTION_VARGAS}
+    print("  Deep audit sample:", {k: f"{v['lagna']} {v['score']:.1f}/5" for k, v in sample.items()})
+    return ok
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Phase 2 Personal Daily Panchanga & Muhurta Engine (V5)")
-    ap.add_argument('--profile', default='natal_profile.json', help='Path to natal_profile.json')
-    ap.add_argument('--start', help='Start date YYYY-MM-DD (uses Swiss Ephemeris)')
-    ap.add_argument('--end', help='End date YYYY-MM-DD (uses Swiss Ephemeris)')
-    ap.add_argument('--jhora-tsv', help='Path to Jagannatha Hora daily TSV (zero-dependency mode)')
-    ap.add_argument('--verify-jhora', help='Compare Swiss Ephemeris output against a JHora TSV file')
-    ap.add_argument('--self-test', action='store_true', help='Verify V5 divisional math & alerts against natal_profile.json')
-    ap.add_argument('--intent', default='general', choices=list(INTENT_META.keys()), help='Default Pancha-Tattva task intent')
-    ap.add_argument('--city', help='Display city name')
-    ap.add_argument('--lat', type=float, help='Latitude (+N)')
-    ap.add_argument('--lon', type=float, help='Longitude (+E)')
-    ap.add_argument('--tz', type=float, help='UTC offset hours')
-    ap.add_argument('--tz-name', help='IANA timezone name for .ics')
-    ap.add_argument('--ayanamsa', default='TRUE_PUSHYA', help='TRUE_PUSHYA | LAHIRI | RAMAN | KP')
-    ap.add_argument('--wake-end', default='22:30', help='Waking cutoff HH:MM')
-    ap.add_argument('--hora-mode', default='equal', choices=['equal', 'mahakala'], help='Hora division: equal (JHora Hora Lord) or mahakala (Day/Night 1/12th)')
-    ap.add_argument('--html', help='Output path for V5 HTML calendar')
-    ap.add_argument('--ics', help='Output path for .ics file')
-    ap.add_argument('--ics-filter', default='top1_and_gold', choices=['apex', 'gold', 'top1_and_gold', 'gold_good'])
+    ap = argparse.ArgumentParser(description="Personal Muhurta Engine V6 (Unified PVR + 8-Chart Sniper)")
+    ap.add_argument('--profile', default='natal_profile.json')
+    ap.add_argument('--start'); ap.add_argument('--end'); ap.add_argument('--jhora-tsv')
+    ap.add_argument('--self-test', action='store_true')
+    ap.add_argument('--intent', default='general')
+    ap.add_argument('--city'); ap.add_argument('--lat', type=float); ap.add_argument('--lon', type=float)
+    ap.add_argument('--tz', type=float); ap.add_argument('--tz-name'); ap.add_argument('--ayanamsa', default='TRUE_PUSHYA')
+    ap.add_argument('--wake-end', default='22:30'); ap.add_argument('--hora-mode', default='equal', choices=['equal', 'mahakala'])
+    ap.add_argument('--ics'); ap.add_argument('--ics-filter', default='top1_and_gold', choices=['apex', 'gold', 'top1_and_gold', 'gold_good'])
     args = ap.parse_args()
-
     profile = load_profile(args.profile)
+    if args.self_test: raise SystemExit(0 if run_self_test(profile) else 1)
     loc = profile['default_location']
-    city = args.city or loc['city']
     lat = args.lat if args.lat is not None else loc['lat']
     lon = args.lon if args.lon is not None else loc['lon']
     tz_off = args.tz if args.tz is not None else loc['tz_offset_hours']
     tz_name = args.tz_name or loc['tz_name']
-
-    if args.self_test:
-        raise SystemExit(0 if run_self_test(profile) else 1)
-    if args.verify_jhora:
-        verify_against_jhora(args.verify_jhora, profile, args.ayanamsa)
-        return
-
-    if args.jhora_tsv:
-        astro_data = JHoraTSVBackend(args.jhora_tsv).build_range()
-    elif args.start and args.end:
-        astro_data = SwissEphBackend(lat, lon, tz_off, args.ayanamsa).build_range(
-            dt.date.fromisoformat(args.start), dt.date.fromisoformat(args.end)
-        )
-    else:
-        ap.error("Provide `--start YYYY-MM-DD --end YYYY-MM-DD`, `--jhora-tsv <file>`, or `--self-test`.")
-
-    result = MuhurtaScorerV5(profile).evaluate_range(astro_data, wake_end_hhmm=args.wake_end, intent=args.intent, hora_mode=args.hora_mode)
-    st = result['stats']
-    print(f"[{result['backend_label']}] {result['start_date']} to {result['end_date']} | Intent={args.intent} | "
-          f"Waking={st['waking']} (+{st['night']} Nt) | Apex={st['Apex']} Gold={st['Gold']} Good={st['Good']} "
-          f"Caution={st['Caution']} Avoid={st['Avoid']} Override={st['Override']} | AlertDays={st['alert_days']}")
-
-    if args.html:
-        html_out = render_html(result, profile, city)
-        with open(args.html, 'w', encoding='utf-8') as f: f.write(html_out)
-        print(f"Wrote V5 HTML -> {args.html} ({len(html_out):,} bytes)")
-
+    if args.jhora_tsv: astro = JHoraTSVBackend(args.jhora_tsv).build_range()
+    elif args.start and args.end: astro = SwissEphBackend(lat, lon, tz_off, args.ayanamsa).build_range(dt.date.fromisoformat(args.start), dt.date.fromisoformat(args.end))
+    else: ap.error("Provide --start/--end, --jhora-tsv, or --self-test.")
+    res = MuhurtaScorerV5(profile).evaluate_range(astro, wake_end_hhmm=args.wake_end, intent=args.intent, hora_mode=args.hora_mode)
+    st = res['stats']
+    print(f"[{res['backend_label']}] {res['start_date']}..{res['end_date']} | Waking={st['waking']} (+{st['night']} Nt) | Apex={st['Apex']} Gold={st['Gold']} Good={st['Good']} Caution={st['Caution']} Avoid={st['Avoid']}")
     if args.ics:
-        ics_out, n_ev = render_ics(result, tz_name, tz_off, args.ics_filter)
+        ics_out, n_ev = render_ics(res, tz_name, tz_off, args.ics_filter)
         with open(args.ics, 'w', encoding='utf-8', newline='') as f: f.write(ics_out)
-        print(f"Wrote V5 ICS  -> {args.ics} ({n_ev} events, filter={args.ics_filter})")
-
-    if not args.html and not args.ics:
-        print(f"\nTop 8 Ranked Waking Hora Windows ({INTENT_META[args.intent]['label']}):")
-        for s in result['all_waking_sorted'][:8]:
-            flag = " [APEX]" if s['is_apex'] else ""
-            v5s = f"D9:{s['v5_map']['D9']['lagna']}({s['v5_map']['D9']['score']}) D10:{s['v5_map']['D10']['lagna']}({s['v5_map']['D10']['score']}) D2:{s['v5_map']['D2']['lagna']}({s['v5_map']['D2']['score']})"
-            print(f"  #{s['period_rank']:2d} | {s['date_str']:12s} ({s['day_name'][:3]}) {s['time_str']} ({s['dur_m']:2d}m) | "
-                  f"{s['lagna_short']}(SAV{s['sav']}) | {s['hora_lord']:7s}(H{s['hora_h']}) | {v5s} | "
-                  f"{s['tier']:4s} {s['active_score']:.1f}/25{flag}")
+        print(f"Wrote V6 ICS -> {args.ics} ({n_ev} events)")
 
 
 if __name__ == '__main__':
