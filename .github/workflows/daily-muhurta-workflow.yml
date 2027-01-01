@@ -2,16 +2,16 @@ name: Build & Publish Daily Personal Muhurta Dashboard
 
 on:
   schedule:
-    # Runs daily at 18:35 UTC = 00:05 AM IST (right after midnight Kolkata time)
+    # Runs once daily at 18:35 UTC = 00:05 AM IST (removes past days & builds fresh 60-day rolling calendar)
     - cron: '35 18 * * *'
   workflow_dispatch:
     inputs:
       days:
-        description: 'Rolling days to generate'
+        description: 'Rolling days to generate (starting from today)'
         required: false
-        default: '31'
+        default: '60'
       intent:
-        description: 'Default Pancha-Tattva intent (general, website_tech, career_deal, finance_wealth, property_home, sadhana_study)'
+        description: 'Default view filter (general, website_tech, career_deal, finance_wealth, property_home, sadhana_study)'
         required: false
         default: 'general'
 
@@ -29,7 +29,7 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -49,16 +49,16 @@ jobs:
           curl -fsSL -o ephe/semo_18.se1 https://raw.githubusercontent.com/aloistr/swisseph/master/ephe/semo_18.se1
           curl -fsSL -o ephe/sefstars.txt https://raw.githubusercontent.com/aloistr/swisseph/master/ephe/sefstars.txt
 
-      - name: Verify V5 Divisional Chart Math
+      - name: Verify V6 8-Chart Divisional Formulas
         run: python panchanga_engine_v5.py --self-test
 
-      - name: Generate Live Today Dashboard, Subscribable .ics & JSON Feed
+      - name: Generate Live 60-Day Today Dashboard, Subscribable .ics & JSON Feed
         env:
           SE_EPHE_PATH: ${{ github.workspace }}/ephe
         run: |
           mkdir -p dist
           python build_dashboard.py \
-            --rolling-days "${{ github.event.inputs.days || '31' }}" \
+            --rolling-days "${{ github.event.inputs.days || '60' }}" \
             --intent "${{ github.event.inputs.intent || 'general' }}" \
             --out-html dist/index.html \
             --out-ics dist/muhurta.ics \
