@@ -116,13 +116,18 @@ def serialize_engine_result(result: dict, astro_data: dict, profile: dict) -> Li
 def render_dashboard_html(payload: dict) -> str:
     data_json = json.dumps(payload, separators=(',', ':')).replace('</', '<\\/')
     city = html.escape(payload['meta']['city'])
-    range_lbl = f"{payload['meta']['start_date']} to {payload['meta']['end_date']}"
+    n_days = len(payload['days'])
+    built_ist = html.escape(payload['meta'].get('generated_ist', payload['meta'].get('generated_utc', '')))
+    range_lbl = f"{n_days} Days: {payload['meta']['start_date']} → {payload['meta']['end_date']} · Updated {built_ist}"
 
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>Personal Muhurta Dashboard V6 — Unified PVR + 8-Chart North Indian Kundli ({city})</title>
 <style>
   :root {{
@@ -453,9 +458,15 @@ def render_dashboard_html(payload: dict) -> str:
 const DATA = {data_json};
 const VMETA = DATA.varga_meta;
 const VORDER = DATA.varga_order;
-const DAYS = DATA.days;
-const DAY_MAP = Object.fromEntries(DAYS.map((d, i) => [d.date_iso, i]));
 const TZ_OFF_MIN = Math.round((DATA.meta.tz_offset_hours || 5.5) * 60);
+const ALL_DAYS = DATA.days;
+const PREV_DAY_BAK = DATA.prev_day || null;
+const _liveWall = new Date(Date.now() + TZ_OFF_MIN * 60000);
+const _liveTodayIso = `${{_liveWall.getUTCFullYear()}}-${{String(_liveWall.getUTCMonth()+1).padStart(2,'0')}}-${{String(_liveWall.getUTCDate()).padStart(2,'0')}}`;
+const _futureDays = ALL_DAYS.filter(d => d.date_iso >= _liveTodayIso);
+const DAYS = _futureDays.length ? _futureDays : ALL_DAYS;
+const PREV_DAY = ALL_DAYS.find(d => d.date_iso < DAYS[0].date_iso && Date.parse(DAYS[0].date_iso + 'T00:00:00Z') - Date.parse(d.date_iso + 'T00:00:00Z') === 86400000) || PREV_DAY_BAK;
+const DAY_MAP = Object.fromEntries(DAYS.map((d, i) => [d.date_iso, i]));
 const RASHI_SHORT = ['','Ar','Ta','Ge','Cn','Le','Vi','Li','Sc','Sg','Cp','Aq','Pi'];
 const PLANET_ICON = {{ Sun:'☀️', Moon:'🌙', Mars:'♂️', Mercury:'☿️', Jupiter:'♃', Venus:'♀️', Saturn:'♄' }};
 const TIER_ORD = {{ Gold:4, Good:3, Caution:2, Avoid:1 }};
@@ -488,7 +499,10 @@ function resolveVedicNow(now) {{
   let idx = DAY_MAP[now.iso];
   if (idx !== undefined) {{
     const dayObj = DAYS[idx];
-    if (now.minOfDay < dayObj.sr_min && idx > 0) return {{ dayIdx: idx - 1, day: DAYS[idx - 1], relMin: now.minOfDay + 1440, inRange: true }};
+    if (now.minOfDay < dayObj.sr_min) {{
+      if (idx > 0) return {{ dayIdx: idx - 1, day: DAYS[idx - 1], relMin: now.minOfDay + 1440, inRange: true }};
+      if (PREV_DAY) return {{ dayIdx: -1, day: PREV_DAY, relMin: now.minOfDay + 1440, inRange: true }};
+    }}
     return {{ dayIdx: idx, day: dayObj, relMin: now.minOfDay, inRange: true }};
   }}
   const last = DAYS[DAYS.length - 1];
@@ -611,7 +625,7 @@ function initChrome() {{
   const picker = document.getElementById('dayPicker');
   picker.innerHTML = DAYS.map(d => `<option value="${{d.date_iso}}">${{esc(d.full_date)}}</option>`).join('');
   const vn = resolveVedicNow(getNowParts());
-  selectedDateIso = vn.day.date_iso;
+  selectedDateIso = (DAY_MAP[vn.day.date_iso] !== undefined) ? vn.day.date_iso : DAYS[0].date_iso;
   picker.value = selectedDateIso;
   document.getElementById('simDate').min = DAYS[0].date_iso;
   document.getElementById('simDate').max = DAYS[DAYS.length - 1].date_iso;
@@ -652,7 +666,7 @@ function stepDay(delta) {{
   const nxt = Math.max(0, Math.min(DAYS.length - 1, (DAY_MAP[selectedDateIso] || 0) + delta));
   selectDay(DAYS[nxt].date_iso);
 }}
-function jumpToday() {{ selectDay(resolveVedicNow(getNowParts()).day.date_iso); switchTab('today'); }}
+function jumpToday() {{ const vn = resolveVedicNow(getNowParts()); selectDay(DAY_MAP[vn.day.date_iso] !== undefined ? vn.day.date_iso : DAYS[0].date_iso); switchTab('today'); }}
 function openDayInToday(iso) {{ selectDay(iso); switchTab('today'); window.scrollTo({{ top:0, behavior:'smooth' }}); }}
 function toggleHoraMode() {{ horaMode = (horaMode === 'equal') ? 'mahakala' : 'equal'; tickLive(); }}
 function toggleNight() {{ showNight = !showNight; document.getElementById('btnNight').classList.toggle('active', showNight); renderDaySlots(); }}
@@ -661,7 +675,8 @@ function applySim() {{
   const dv = document.getElementById('simDate').value, tv = document.getElementById('simTime').value || '12:00';
   if (!dv) return;
   simIstMs = Date.parse(`${{dv}}T${{tv}}:00Z`);
-  selectedDateIso = resolveVedicNow(getNowParts()).day.date_iso;
+  const _svn = resolveVedicNow(getNowParts());
+  selectedDateIso = (DAY_MAP[_svn.day.date_iso] !== undefined) ? _svn.day.date_iso : DAYS[0].date_iso;
   document.getElementById('dayPicker').value = selectedDateIso;
   renderAll();
 }}
@@ -688,7 +703,7 @@ function renderLiveCards(now, vn) {{
   const findH = lst => lst.find(h => rel >= h.start_min && rel < h.end_min) || (rel < lst[0].start_min ? lst[0] : lst[lst.length - 1]);
   const curH = findH(pList), altH = findH(aList);
   const hIdx = pList.indexOf(curH);
-  const nxtDayList = vn.dayIdx + 1 < DAYS.length ? (horaMode === 'mahakala' ? (DAYS[vn.dayIdx + 1].horas_mahakala || DAYS[vn.dayIdx + 1].horas) : DAYS[vn.dayIdx + 1].horas) : null;
+  const nxtDayList = (vn.dayIdx + 1 >= 0 && vn.dayIdx + 1 < DAYS.length) ? (horaMode === 'mahakala' ? (DAYS[vn.dayIdx + 1].horas_mahakala || DAYS[vn.dayIdx + 1].horas) : DAYS[vn.dayIdx + 1].horas) : null;
   const nxtH = pList[hIdx + 1] || (nxtDayList ? nxtDayList[0] : null);
   const remH = Math.max(0, (curH.end_min - rel) * 60);
   const pctH = Math.max(0, Math.min(100, ((rel - curH.start_min) / Math.max(1, curH.end_min - curH.start_min)) * 100));
@@ -909,9 +924,14 @@ function renderDaySlots() {{
 }}
 
 /* Click-to-Inspect North Indian 8-Chart Drawer */
+function getDayByIso(iso) {{
+  if (DAY_MAP[iso] !== undefined) return DAYS[DAY_MAP[iso]];
+  if (PREV_DAY && PREV_DAY.date_iso === iso) return PREV_DAY;
+  return DAYS[0];
+}}
 function openDrawer(dayIso, slotIdx, focusVarga) {{
   drawerState = {{ dayIso, slotIdx, focusVarga, subIdx: {{}} }};
-  const d = DAYS[DAY_MAP[dayIso]];
+  const d = getDayByIso(dayIso);
   const s = d.slots[slotIdx];
   VORDER.forEach(vk => {{
     const sws = s.vargas[vk].sub_windows || [];
@@ -935,7 +955,7 @@ function selectSubWindow(vk, idx) {{
 }}
 
 function renderDrawer() {{
-  const d = DAYS[DAY_MAP[drawerState.dayIso]];
+  const d = getDayByIso(drawerState.dayIso);
   const s = d.slots[drawerState.slotIdx];
   document.getElementById('drawerTitle').innerHTML =
     `${{esc(d.full_date)}} · ${{esc(s.time_str)}} (${{s.dur_m}}m) · ${{esc(s.lagna_name)}} · ${{esc(s.hora_lord)}} Hora — <span style="color:#fde047;">PVR ${{s.pvr_score.toFixed(1)}}/20 (${{s.tier}})</span>`;
@@ -1124,12 +1144,17 @@ def main() -> None:
     tz_off = args.tz if args.tz is not None else loc['tz_offset_hours']
     tz_name = args.tz_name or loc['tz_name']
 
+    tz_now = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=tz_off)
+    today_iso = None
     if args.jhora_tsv:
         astro_data = eng.JHoraTSVBackend(args.jhora_tsv).build_range()
     elif args.rolling_days:
-        tz_now = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=tz_off)
-        sd = tz_now.date() - dt.timedelta(days=1)
-        ed = tz_now.date() + dt.timedelta(days=args.rolling_days - 1)
+        today_d = tz_now.date()
+        today_iso = today_d.isoformat()
+        # Compute from yesterday internally ONLY for pre-sunrise (00:00-06:25) Vedic rollover,
+        # then remove yesterday from the visible calendar, dropdown, radar, and .ics feed!
+        sd = today_d - dt.timedelta(days=1)
+        ed = today_d + dt.timedelta(days=args.rolling_days - 1)
         astro_data = eng.SwissEphBackend(lat, lon, tz_off, args.ayanamsa).build_range(sd, ed)
     elif args.start and args.end:
         astro_data = eng.SwissEphBackend(lat, lon, tz_off, args.ayanamsa).build_range(
@@ -1139,7 +1164,16 @@ def main() -> None:
         ap.error("Specify --rolling-days N, --start/--end, or --jhora-tsv <file>.")
 
     result = eng.MuhurtaScorerV5(profile).evaluate_range(astro_data, intent=args.intent, hora_mode=args.hora_mode)
-    days_payload = serialize_engine_result(result, astro_data, profile)
+    all_days_payload = serialize_engine_result(result, astro_data, profile)
+
+    prev_day_payload = None
+    if today_iso:
+        prev_matches = [d for d in all_days_payload if d['date_iso'] < today_iso]
+        if prev_matches:
+            prev_day_payload = prev_matches[-1]
+        days_payload = [d for d in all_days_payload if d['date_iso'] >= today_iso]
+    else:
+        days_payload = all_days_payload
 
     varga_meta_json = {
         vk: {
@@ -1154,17 +1188,19 @@ def main() -> None:
             'ayanamsa': args.ayanamsa, 'hora_mode': args.hora_mode,
             'start_date': days_payload[0]['date_iso'], 'end_date': days_payload[-1]['date_iso'],
             'generated_utc': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'generated_ist': tz_now.strftime('%b %d, %H:%M IST'),
             'backend': result['backend_label'],
         },
         'varga_order': list(eng.ACTION_VARGAS),
         'varga_meta': varga_meta_json,
+        'prev_day': prev_day_payload,
         'days': days_payload,
     }
 
     html_out = render_dashboard_html(payload)
     with open(args.out_html, 'w', encoding='utf-8') as f:
         f.write(html_out)
-    print(f"Wrote V6 Today Dashboard -> {args.out_html} ({len(html_out):,} bytes, {len(days_payload)} days)")
+    print(f"Wrote V6 Today Dashboard -> {args.out_html} ({len(html_out):,} bytes, {len(days_payload)} days: {payload['meta']['start_date']} to {payload['meta']['end_date']})")
 
     if args.out_json:
         with open(args.out_json, 'w', encoding='utf-8') as f:
@@ -1172,10 +1208,13 @@ def main() -> None:
         print(f"Wrote Schedule JSON      -> {args.out_json} ({os.path.getsize(args.out_json):,} bytes)")
 
     if args.out_ics:
-        ics_out, n_ev = eng.render_ics(result, tz_name, tz_off, args.ics_filter)
+        ics_result = dict(result)
+        if today_iso:
+            ics_result['days'] = [d for d in result['days'] if d['date_iso'] >= today_iso]
+        ics_out, n_ev = eng.render_ics(ics_result, tz_name, tz_off, args.ics_filter)
         with open(args.out_ics, 'w', encoding='utf-8', newline='') as f:
             f.write(ics_out)
-        print(f"Wrote V6 ICS Feed        -> {args.out_ics} ({n_ev} events)")
+        print(f"Wrote V6 ICS Feed        -> {args.out_ics} ({n_ev} events, starting {payload['meta']['start_date']})")
 
 
 if __name__ == '__main__':
